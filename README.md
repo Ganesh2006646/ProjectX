@@ -1,146 +1,269 @@
-﻿# ProjectX
+﻿
 
-> Production-grade, startup-scale foundation built for speed, scalability, and maintainability.
+<div align="center">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Stage: Development](https://img.shields.io/badge/Stage-Development-blue.svg)]()
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-Yes-green.svg)]()
+# **PRAMANA** — प्रमाण / Pramāṇa
 
----
+**Verifiable Proof-of-Work · Automated Academic Project Evaluation · Verified Talent Showcase Platform**
 
-## 🚀 Overview
+[![Version](https://img.shields.io/badge/Version-2.0-blue?style=for-the-badge)](https://github.com/Ganesh2006646/ProjectX)
+[![Status](https://img.shields.io/badge/Status-Architecture%20%26%20MVP%20Specification-green?style=for-the-badge)](https://github.com/Ganesh2006646/ProjectX)
+[![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
+[![Maintenance](https://img.shields.io/badge/Maintained%3F-Yes-brightgreen?style=for-the-badge)](https://github.com/Ganesh2006646/ProjectX/graphs/commit-activity)
 
-**ProjectX** is a next-generation product scaffolding designed to take an idea from concept to production with minimal friction. It combines a clean, modular codebase with startup-grade operational practices so teams can ship features fast without sacrificing reliability, security, or observability.
-
-Whether you're building an MVP or scaling to millions of users, ProjectX provides the structural foundation to move quickly and ship with confidence.
+</div>
 
 ---
 
-## 🧠 Problem & Solution
+<div align="center">
 
-### Problem
-Early-stage teams often ship fast but accumulate technical debt that slows them down just as they begin to scale. Inconsistent architecture, missing documentation, unclear ownership, and ad-hoc deployment processes kill velocity.
+### 🎯 **"Proof of Work for Every Classroom. Verified Talent for the World."**
 
-### Solution
-ProjectX establishes a production-ready baseline from day one:
-
-| Capability | How ProjectX addresses it |
-|------------|---------------------------|
-| **Speed to market** | Opinionated structure; minimal boilerplate; get running in minutes |
-| **Scalability** | Modular design separating concerns so services can be extracted independently |
-| **Reliability** | Defined testing, CI/CD, and observability patterns |
-| **Security** | Secure defaults, dependency scanning, and secret management |
-| **Team clarity** | Explicit ownership, contribution guidelines, and onboarding docs |
+</div>
 
 ---
 
-## ✨ Key Features
+## 📖 Overview
 
-- 🏗️ **Modular architecture** — Separation of concerns for easy evolution
-- 📦 **Dependency management** — Pinned versions with automated security scanning
-- 🔁 **CI/CD ready** — Pipeline templates for test, build, and deploy
-- 🧪 **Testing foundation** — Unit, integration, and e2e test patterns
-- 📊 **Observability** — Structured logging, metrics, and health checks
-- 🔐 **Security-first** — Secret handling, CORS, and input validation patterns
-- 📖 **Documentation-first** — Auto-generatable API docs and runbooks
+**Pramana** is a real-time academic project management, automated contribution verification, similarity auditing, and AI-assisted evaluation platform that bridges universities and the tech hiring ecosystem.
+
+Every year, millions of college students build capstone and course projects that end up as dead zip files on Google Drive — while professors spend weeks grading teams blindly without knowing who actually wrote the code. Pramana integrates directly into student Git workflows to measure **genuine AST-level contributions**, detect **cross-team idea and code similarity in real time**, and generate **personalized AI viva questions** for faculty reviews. Top faculty-endorsed projects can opt into a public showcase where recruiters and startups discover, star, and hire verified builders based on **real proof-of-work — not inflated resumes**.
+
+---
+
+## 🎨 Brand Identity
+
+| Attribute | Detail |
+|-----------|--------|
+| **Name** | Pramana (Sanskrit: प्रमाण / Pramāṇa) |
+| **Meaning** | Valid means of knowledge · Verifiable proof · Indisputable evidence |
+| **Strategic Fit** | Replacing subjective grading and unverified resumes with tamper-proof engineering evidence |
+| **Tagline** | "Proof of Work for Every Classroom. Verified Talent for the World." |
+| **Version** | 2.0 — Clean-Slate Software-Engineered Rebuild |
+
+---
+
+## 🚀 Key Features
+
+### 🔍 Genuine Contribution Engine
+AST-level contribution scoring using Tree-sitter (40+ languages). Automatically filters lockfiles, build outputs, binaries, and whitespace-only diffs. Transparent scoring formula with anomaly detection for last-minute dumps.
+
+### 🧠 Similarity Auditing Engine
+Winnowing code-similarity fingerprinting + section-level README semantic similarity via sentence-transformers + pgvector. Detects plagiarism and idea duplication across teams in real time.
+
+### 🤖 AI Viva Co-Pilot
+Per-student, context-grounded viva question generation using Gemini Flash API. AI vaporware audit check to surface projects that look good but lack substance.
+
+### 👨‍🏫 Faculty Evaluation Console
+Unified team scorecard combining Contribution Fairness Index, similarity alerts, milestone punctuality, and AI-assisted rubric grading. One-click CSV/PDF grade export for accreditation.
+
+### 🌟 Public Showcase & Talent Marketplace
+Dual opt-in publishing (faculty endorses → team lead approves → secret scanner checks → goes live). Verified contributor badges, star/upvote buttons, LinkedIn-ready Proof-of-Work cards, recruiter contact triggers.
+
+### 🏛️ Institutional Governance
+Standardized project governance across departments. NAAC / NBA / ABET accreditation compliance documentation with PO/CO mapping and project proofs.
 
 ---
 
 ## 🛠️ Tech Stack
 
-> _Update this section once the implementation layer is defined._
-
-| Layer | Technology (placeholder) | Rationale |
-|-------|--------------------------|-----------|
-| Runtime | TBD | Chosen for performance and ecosystem |
-| Framework | TBD | Rapid development + production maturity |
-| Database | TBD | ACID compliance + horizontal scaling |
-| Cache / Queue | TBD | Low-latency reads and async processing |
-| Deploy | TBD | Container-native, zero-downtime releases |
-| Monitoring | TBD | Distributed tracing + alerting |
+<table>
+  <tr>
+    <td><b>Layer</b></td>
+    <td><b>Technology</b></td>
+    <td><b>Purpose</b></td>
+  </tr>
+  <tr>
+    <td>Frontend</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Next.js-black?style=flat-square&logo=next.js&logoColor=white" height="20"/></a></td>
+    <td>React framework for campus portal</td>
+  </tr>
+  <tr>
+    <td>API (Core)</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white" height="20"/></a></td>
+    <td>REST API and webhook handling</td>
+  </tr>
+  <tr>
+    <td>API (AI/ML Workers)</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" height="20"/></a></td>
+    <td>AST parsing, similarity, AI viva</td>
+  </tr>
+  <tr>
+    <td>Database</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white" height="20"/></a></td>
+    <td>Primary relational data store</td>
+  </tr>
+  <tr>
+    <td>ORM</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white" height="20"/></a></td>
+    <td>Type-safe database access</td>
+  </tr>
+  <tr>
+    <td>Cache / Queue</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" height="20"/></a> + <a href="#"><img src="https://img.shields.io/badge/BullMQ-333333?style=flat-square" height="20"/></a></td>
+    <td>Webhook ingestion, async workers</td>
+  </tr>
+  <tr>
+    <td>Object Storage</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Cloudflare_R2-F38020?style=flat-square&logo=cloudflare&logoColor=white" height="20"/></a></td>
+    <td>Milestone document uploads</td>
+  </tr>
+  <tr>
+    <td>AST Analysis</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Tree--sitter-1C1C1C?style=flat-square" height="20"/></a></td>
+    <td>40+ language syntax parsing</td>
+  </tr>
+  <tr>
+    <td>Vector DB</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/pgvector-8A2BE2?style=flat-square" height="20"/></a></td>
+    <td>Semantic similarity search</td>
+  </tr>
+  <tr>
+    <td>AI/LLM</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Gemini_Flash-4285F4?style=flat-square&logo=google&logoColor=white" height="20"/></a></td>
+    <td>Viva question generation</td>
+  </tr>
+  <tr>
+    <td>Auth</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/GitHub_OAuth-2088FF?style=flat-square&logo=github&logoColor=white" height="20"/></a> + JWT</td>
+    <td>Authentication & authorization</td>
+  </tr>
+  <tr>
+    <td>Testing</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Vitest-7F3DFF?style=flat-square&logo=vitest&logoColor=white" height="20"/></a> + <a href="#"><img src="https://img.shields.io/badge/Pytest-3776AB?style=flat-square&logo=pytest&logoColor=white" height="20"/></a> + <a href="#"><img src="https://img.shields.io/badge/Newman-1775A4?style=flat-square" height="20"/></a></td>
+    <td>Unit, integration, e2e</td>
+  </tr>
+  <tr>
+    <td>Containerization</td>
+    <td><a href="#"><img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" height="20"/></a> + <a href="#"><img src="https://img.shields.io/badge/Docker_Compose-2496ED?style=flat-square&logo=docker&logoColor=white" height="20"/></a></td>
+    <td>Monorepo deployment</td>
+  </tr>
+</table>
 
 ---
 
-## 📦 Quick Start
+## 🏗️ System Architecture
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/Ganesh2006646/ProjectX.git
-cd ProjectX
-
-# 2. Install dependencies
-# TBD: npm install / pip install -r requirements.txt / go mod tidy
-
-# 3. Configure environment
-cp .env.example .env
-# Edit .env with your local values
-
-# 4. Run the application
-# TBD: npm run dev / python main.go / etc.
-
-# 5. Run tests
-# TBD: npm test / pytest / go test ./...
+```mermaid
+graph TD
+    Student[🎓 Student]:::user
+    Faculty[👨‍🏫 Faculty]:::user
+    Recruiter[💼 Recruiter]:::user
+    
+    NextJS[Next.js Frontend]:::frontend
+    
+    NodeAPI[Node.js API]:::api
+    FastAPI[FastAPI Workers]:::worker
+    
+    Postgres[(PostgreSQL)]:::db
+    Redis[(Redis)]:::cache
+    R2[(Cloudflare R2)]:::storage
+    
+    GitHub[GitHub App]:::external
+    Gemini[Gemini Flash API]:::external
+    
+    Student -->|Join Code / Git Sync| NextJS
+    Faculty -->|Course Setup / Grading| NextJS
+    Recruiter -->|Browse Showcase| NextJS
+    
+    NextJS --> NodeAPI
+    NodeAPI -->|GitHub Webhooks| GitHub
+    GitHub -->|Push / PR Events| Redis
+    Redis -->|BullMQ Workers| FastAPI
+    FastAPI -->|AST / Similarity| Postgres
+    FastAPI -->|Semantic Search| Postgres
+    FastAPI -->|Viva Questions| Gemini
+    NodeAPI --> Postgres
+    NodeAPI -->|Doc Uploads| R2
+    
+    classDef user fill:#e1f5fe,stroke:#01579b,stroke-width:2px
+    classDef frontend fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    classDef api fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    classDef worker fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    classDef db fill:#ffebee,stroke:#b71c1c,stroke-width:2px
+    classDef cache fill:#fff8e1,stroke:#ff6f00,stroke-width:2px
+    classDef storage fill:#e0f2f1,stroke:#004d40,stroke-width:2px
+    classDef external fill:#f5f5f5,stroke:#424242,stroke-width:2px
 ```
-
-> **Note:** Replace the `TBD` commands above with the actual runtime commands once the stack is selected.
 
 ---
 
-## 🏗️ Project Structure
+## ⚡ Two Highlight Engines
 
-```
-projectx/
-├── docs/                 # Architecture decision records, runbooks, API specs
-├── src/                  # Application source code
-│   ├── api/              # API layer / controllers
-│   ├── core/             # Business logic & domain services
-│   ├── infra/            # Database, cache, external clients
-│   └── config/           # Configuration & environment loading
-├── tests/                # Unit, integration, e2e tests
-├── scripts/              # DevOps and automation scripts
-├── .github/              # CI/CD workflows and issue templates
-├── .env.example          # Environment variable template
-├── Dockerfile            # Container definition
-├── docker-compose.yml    # Local multi-service orchestration
-├── LICENSE
-└── README.md
-```
+### Engine 1 — Genuine Contribution Engine
 
----
+| Component | Detail |
+|-----------|--------|
+| **Ingestion** | GitHub App Webhooks (push, pull_request, pull_request_review) → Redis + BullMQ workers |
+| **Noise Filtering** | Excludes lockfiles, build outputs, node_modules, binary/media, auto-generated migrations, whitespace/comment-only diffs |
+| **AST Analysis** | Tree-sitter (40+ languages) classifies diff lines into High-Impact Logic vs. Low-Impact Boilerplate |
+| **Scoring Formula** | `Contribution Score = 0.45·AST_Logic + 0.20·ActiveDays + 0.15·PR_Reviews + 0.10·Docs + 0.10·Testing − BurstPenalty` |
+| **Anomaly Detection** | Flags last-minute dumps, burst commits, and uneven contribution patterns |
 
-## 📚 API Reference
+### Engine 2 — Similarity Auditing Engine
 
-API documentation is auto-generated and served at `/docs` (or `/swagger`) when the app runs in development mode.
-
-- **Base URL:** `https://api.projectx.example.com/v1`
-- **Authentication:** Bearer token (JWT)
-- **Rate limit:** 100 requests/minute per API key
-
-See `docs/api.md` for the full endpoint catalog.
+| Component | Detail |
+|-----------|--------|
+| **Fingerprinting** | Winnowing algorithm for code-similarity detection |
+| **Semantic Similarity** | sentence-transformers + pgvector for section-level README similarity |
+| **Cross-Team Detection** | Real-time plagiarism and idea duplication alerts across all teams in a course |
+| **UI** | Side-by-side similarity view highlighting matching concepts across teams |
 
 ---
 
 ## 🗺️ Roadmap
 
-| Phase | Focus | Status |
-|-------|-------|--------|
-| **M1** | Repo foundation, CI/CD, core structure | 🟡 In Progress |
-| **M2** | MVP feature set + auth | 🔲 Planned |
-| **M3** | Observability, security hardening, scaling | 🔲 Planned |
-| **M4** | Public beta launch | 🔲 Planned |
+| Phase | Timeline | Core Focus | Key Deliverables | Status |
+|-------|----------|------------|------------------|--------|
+| **Phase 1** | Weeks 1–8 | Core MVP Engine | Campus governance, scoped workspaces, GitHub sync, contribution & similarity engines, AI viva co-pilot, faculty rubric grading | 🟡 In Progress |
+| **Phase 2** | Months 3–4 | Campus Pilot & Accreditation | Live university deployment, NAAC/NBA/ABET PDF exporter, pair-programming support, non-CS hybrid R2 uploads | 🔲 Planned |
+| **Phase 3** | Months 5–8 | Public Showcase & Portfolios | Dual opt-in publishing, automated secret scanner, public explore/star/upvote portal, LinkedIn-ready PoW cards | 🔲 Planned |
+| **Phase 4** | Months 9–12 | Recruiter Portal & Capstones | Recruiter search & filters, company-sponsored problem statements, grant/funding pipeline, multi-institution analytics | 🔲 Planned |
+
+---
+
+## 📋 8-Week MVP Sprint Plan
+
+| Sprint | Weeks | Focus | Key Deliverables |
+|--------|-------|-------|------------------|
+| **Sprint 1** | 1–2 | Foundation, Auth & Core Domain | Monorepo setup (Next.js + Node API + FastAPI + Docker Compose), PostgreSQL + Prisma, JWT + GitHub OAuth 2.0, RBAC (Admin/Faculty/Student), course creation + join-code, team formation engine |
+| **Sprint 2** | 3–4 | Dual-Scope Workspace & GitHub Pipeline | Global vs. Private Team Scope UI isolation, live README sync, Kanban board, GitHub webhook handler + Redis + BullMQ, Cloudflare R2, immutable ContributionEvent logging |
+| **Sprint 3** | 5–6 | The Two Highlight Engines | FastAPI Tree-sitter AST worker, diff filtering, AST scoring formula, anomaly flags, contribution heatmap, sentence-transformers + pgvector, README similarity engine, Winnowing prototype |
+| **Sprint 4** | 7–8 | Evaluation Console, AI Viva & Polish | Faculty dashboard, AI vaporware audit, per-student viva questions (Gemini Flash), interactive rubric grading, CSV/PDF export, public showcase MVP, comprehensive testing (Vitest, Pytest, Newman) |
+
+---
+
+## 🛡️ MVP Quality Gates
+
+| Gate | Criterion |
+|------|-----------|
+| **Data Security** | Zero cross-team data leaks (verified by automated RBAC integration tests) |
+| **Pipeline Latency** | Webhook-to-dashboard contribution update < 10 seconds |
+| **Query Performance** | Similarity query < 500ms for 60-team course dataset |
+| **Demo Readiness** | End-to-end flow verified for live academic dean and investor pitch |
 
 ---
 
 ## 👥 Team
 
-ProjectX is built and maintained by:
+Pramana is built and maintained by:
 
 | Name | Role | Focus |
 |------|------|-------|
 | K Ganesh Giridhar | Lead & Planning | Architecture, product vision, roadmap |
 | G R Balji | Team Member | Development & delivery |
 | J Manesh | Team Member | Development & delivery |
+
+---
+
+## 🤝 Stakeholder Value
+
+| Stakeholder | Value Proposition |
+|-------------|-------------------|
+| **Faculty** | Cuts review prep time by 70%, eliminates free-rider disputes with auditable contribution timelines, auto-generates per-student viva questions, exports 1-click accreditation reports |
+| **Students** | Fair credit for real builders, structured milestone tracking, zero-friction GitHub workflow, verified Proof-of-Work portfolio card for LinkedIn and resumes |
+| **Institutions & Deans** | Standardized project governance across departments, instant NAAC/NBA/ABET accreditation compliance documentation (PO/CO mapping and project proofs) |
+| **Recruiters & Companies** | Pre-vetted, faculty-endorsed student projects filtered by verified code ownership (>40% contribution), tech stack, and architectural complexity |
 
 ---
 
@@ -177,5 +300,10 @@ This project is licensed under the [MIT License](LICENSE).
 
 ---
 
-_Built with ❤️ for startups that want to scale._
+<div align="center">
 
+**Built with ❤️ for academia that values verifiable proof-of-work.**
+
+[Pramana v2.0](https://github.com/Ganesh2006646/ProjectX) · [Report Bug](https://github.com/Ganesh2006646/ProjectX/issues) · [Request Feature](https://github.com/Ganesh2006646/ProjectX/issues)
+
+</div>
