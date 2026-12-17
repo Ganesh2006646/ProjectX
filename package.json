@@ -1,0 +1,27 @@
+{
+  "name": "projectx",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace @projectx/api\" \"npm run dev --workspace @projectx/web\"",
+    "build": "npm run build --workspace @projectx/api && npm run build --workspace @projectx/web",
+    "test": "npm run test --workspace @projectx/api",
+    "test:e2e": "npx newman run tests/postman/projectx.postman_collection.json -e tests/postman/local.postman_environment.json"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "newman": "^6.2.3"
+  },
+  "overrides": {
+    "effect": "3.22.1",
+    "flatted": "3.4.4",
+    "handlebars": "4.7.10",
+    "lodash": "4.18.1",
+    "node-forge": "1.4.4",
+    "postcss": "8.5.34",
+    "qs": "6.17.1",
+    "underscore": "1.13.8"
+  }
+}

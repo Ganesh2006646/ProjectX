@@ -1,0 +1,344 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  FACULTY
+  INSTRUCTOR
+  STUDENT
+}
+
+enum ProjectStatus {
+  DRAFT
+  ACTIVE
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REVISION_REQUIRED
+}
+
+model User {
+  id                         String              @id @default(cuid())
+  githubId                   String              @unique
+  githubUsername             String?
+  avatarUrl                  String?
+  githubAccessTokenEncrypted String?
+  email                      String              @unique
+  name                       String
+  role                       Role                @default(STUDENT)
+  courses                    Course[]            @relation("CourseOwner")
+  memberships                CourseMembership[]
+  teamMembers                TeamMember[]
+  assignedTasks              Task[]              @relation("TaskAssignee")
+  contributionEvents         ContributionEvent[]
+  vivaQuestionSets           VivaQuestionSet[]
+  evaluatedRubrics           RubricEvaluation[]  @relation("EvaluationEvaluator")
+  rubricEvaluations          RubricEvaluation[]  @relation("EvaluationStudent")
+  createdProjects            Project[]           @relation("ProjectCreator")
+  projectAssignments         ProjectAssignment[] @relation("AssignedStudent")
+  submittedVersions          Submission[]        @relation("SubmissionAuthor")
+  reviewedSubmissions        Submission[]        @relation("SubmissionReviewer")
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
+}
+
+model Course {
+  id                String             @id @default(cuid())
+  name              String
+  joinCode          String             @unique
+  ownerId           String
+  owner             User               @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships       CourseMembership[]
+  teams             Team[]
+  teamMembers       TeamMember[]
+  readmeEmbeddings  ReadmeEmbedding[]
+  similarityReports SimilarityReport[]
+  vaporwareAudits   VaporwareAudit[]
+  vivaQuestionSets  VivaQuestionSet[]
+  rubricCriteria    RubricCriterion[]
+  rubricEvaluations RubricEvaluation[]
+  projects          Project[]
+  createdAt         DateTime           @default(now())
+}
+
+model CourseMembership {
+  userId   String
+  courseId String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+
+  @@id([userId, courseId])
+}
+
+model Team {
+  id                    String              @id @default(cuid())
+  name                  String
+  description           String?             @db.Text
+  courseId              String
+  githubRepoUrl         String?             @unique
+  readmeContent         String?             @db.Text
+  isPublishedToShowcase Boolean             @default(false)
+  showcaseSummary       String?             @db.Text
+  showcaseTags          String[]            @default([])
+  demoUrl               String?
+  course                Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  members               TeamMember[]
+  boardColumns          BoardColumn[]
+  tasks                 Task[]
+  contributionEvents    ContributionEvent[]
+  readmeEmbedding       ReadmeEmbedding?
+  similarityAsA         SimilarityReport[]  @relation("SimilarityTeamA")
+  similarityAsB         SimilarityReport[]  @relation("SimilarityTeamB")
+  vaporwareAudits       VaporwareAudit[]
+  vivaQuestionSets      VivaQuestionSet[]
+  rubricEvaluations     RubricEvaluation[]
+  projectAssignments    ProjectAssignment[]
+
+  @@unique([courseId, name])
+}
+
+model TeamMember {
+  userId   String
+  teamId   String
+  courseId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team     Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, teamId])
+  @@unique([courseId, userId])
+}
+
+model ContributionEvent {
+  id           String   @id @default(cuid())
+  teamId       String
+  userId       String?
+  eventType    String
+  externalId   String   @unique
+  metadata     Json
+  astScore     Float?
+  astBreakdown Json?
+  anomalyFlags String[] @default([])
+  createdAt    DateTime @default(now())
+  team         Team     @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([teamId, createdAt])
+}
+
+model ReadmeEmbedding {
+  id          String                     @id @default(cuid())
+  teamId      String                     @unique
+  courseId    String
+  contentHash String
+  embedding   Unsupported("vector(384)")
+  updatedAt   DateTime                   @updatedAt
+  team        Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  course      Course                     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+}
+
+model SimilarityReport {
+  id                  String   @id @default(cuid())
+  courseId            String
+  teamAId             String
+  teamBId             String
+  readmeScore         Float
+  winnowingScore      Float
+  matchedFingerprints Int
+  details             Json?
+  createdAt           DateTime @default(now())
+  course              Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teamA               Team     @relation("SimilarityTeamA", fields: [teamAId], references: [id], onDelete: Cascade)
+  teamB               Team     @relation("SimilarityTeamB", fields: [teamBId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, teamAId, teamBId])
+  @@index([courseId, createdAt])
+}
+
+model BoardColumn {
+  id       String @id @default(cuid())
+  teamId   String
+  title    String
+  position Int
+  team     Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  tasks    Task[]
+
+  @@unique([teamId, position])
+}
+
+model Task {
+  id            String      @id @default(cuid())
+  columnId      String
+  teamId        String
+  title         String
+  description   String?     @db.Text
+  position      Int
+  assigneeId    String?
+  attachmentKey String?
+  createdAt     DateTime    @default(now())
+  column        BoardColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  team          Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  assignee      User?       @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, columnId, position])
+}
+
+model Project {
+  id                     String              @id @default(cuid())
+  courseId               String
+  createdById            String
+  title                  String
+  description            String              @db.Text
+  objectives             String?             @db.Text
+  requirements           String[]            @default([])
+  submissionInstructions String?             @db.Text
+  allowedMimeTypes       String[]            @default(["application/pdf", "text/plain", "text/markdown", "application/zip", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"])
+  maxFileSizeBytes       Int                 @default(10485760)
+  maxFiles               Int                 @default(10)
+  allowResubmissions     Boolean             @default(true)
+  allowLateSubmissions   Boolean             @default(false)
+  startsAt               DateTime?
+  deadlineAt             DateTime?
+  status                 ProjectStatus       @default(DRAFT)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  course                 Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  creator                User                @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignments            ProjectAssignment[]
+
+  @@index([courseId, status, createdAt])
+  @@index([createdById, createdAt])
+}
+
+model ProjectAssignment {
+  id                 String       @id @default(cuid())
+  projectId          String
+  teamId             String?
+  studentId          String?
+  deadlineOverrideAt DateTime?
+  assignedAt         DateTime     @default(now())
+  project            Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  team               Team?        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  student            User?        @relation("AssignedStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  submissions        Submission[]
+
+  @@unique([projectId, teamId])
+  @@unique([projectId, studentId])
+  @@index([projectId, assignedAt])
+  @@index([teamId])
+  @@index([studentId])
+}
+
+model Submission {
+  id            String            @id @default(cuid())
+  assignmentId  String
+  version       Int
+  submittedById String
+  description   String?           @db.Text
+  repositoryUrl String?
+  status        SubmissionStatus  @default(SUBMITTED)
+  submittedAt   DateTime          @default(now())
+  reviewerId    String?
+  reviewedAt    DateTime?
+  reviewComment String?           @db.Text
+  assignment    ProjectAssignment @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  submittedBy   User              @relation("SubmissionAuthor", fields: [submittedById], references: [id], onDelete: Restrict)
+  reviewer      User?             @relation("SubmissionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  files         SubmissionFile[]
+
+  @@unique([assignmentId, version])
+  @@index([assignmentId, submittedAt])
+  @@index([status, submittedAt])
+}
+
+model SubmissionFile {
+  id           String     @id @default(cuid())
+  submissionId String
+  objectKey    String     @unique
+  fileName     String
+  contentType  String
+  sizeBytes    Int
+  createdAt    DateTime   @default(now())
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId, createdAt])
+}
+
+model VaporwareAudit {
+  id               String   @id @default(cuid())
+  teamId           String
+  courseId         String
+  realityScore     Float
+  verifiedClaims   Json
+  unverifiedClaims Json
+  summary          String   @db.Text
+  modelUsed        String
+  createdAt        DateTime @default(now())
+  team             Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, createdAt])
+  @@index([courseId, createdAt])
+}
+
+model VivaQuestionSet {
+  id        String   @id @default(cuid())
+  teamId    String
+  studentId String
+  courseId  String
+  questions Json
+  modelUsed String
+  createdAt DateTime @default(now())
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, studentId, createdAt])
+  @@index([courseId, createdAt])
+}
+
+model RubricCriterion {
+  id          String @id @default(cuid())
+  courseId    String
+  title       String
+  description String @db.Text
+  maxPoints   Float
+  weight      Float
+  order       Int
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, order])
+}
+
+model RubricEvaluation {
+  id          String   @id @default(cuid())
+  courseId    String
+  teamId      String
+  studentId   String?
+  evaluatorId String
+  scores      Json
+  totalScore  Float
+  feedback    String?  @db.Text
+  updatedAt   DateTime @updatedAt
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  student     User?    @relation("EvaluationStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  evaluator   User     @relation("EvaluationEvaluator", fields: [evaluatorId], references: [id], onDelete: Restrict)
+
+  @@unique([courseId, teamId, studentId])
+}
