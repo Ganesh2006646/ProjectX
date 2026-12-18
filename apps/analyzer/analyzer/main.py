@@ -262,7 +262,7 @@ def _generate_gemini_response(output_model: type[BaseModel], prompt: str) -> Bas
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=output_model,
+            response_json_schema=output_model.model_json_schema(),
             temperature=0,
         ),
     )
