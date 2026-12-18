@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export function verifyGitHubSignature(
   body: Buffer,
   signature: string | undefined,
-  secret: string
+  secret: string,
 ): boolean {
   if (!signature || !/^sha256=[a-f0-9]{64}$/.test(signature)) {
     return false;

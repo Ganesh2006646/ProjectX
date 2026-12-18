@@ -18,21 +18,25 @@ const managedKeys = [
   "R2_ACCESS_KEY_ID",
   "R2_SECRET_ACCESS_KEY",
   "R2_BUCKET_NAME",
-  "R2_MAX_FILE_SIZE_BYTES"
+  "R2_MAX_FILE_SIZE_BYTES",
 ] as const;
 
 const baseEnv: Record<string, string> = {
-  DATABASE_URL: "postgresql://user:super-secret-db-pass@127.0.0.1:5432/projectx_test",
+  DATABASE_URL:
+    "postgresql://user:super-secret-db-pass@127.0.0.1:5432/projectx_test",
   JWT_SECRET: "test-jwt-secret-that-is-at-least-32-characters-long",
   GITHUB_CLIENT_ID: "test-client",
   GITHUB_CLIENT_SECRET: "test-secret",
   GITHUB_WEBHOOK_SECRET: "test-webhook-secret",
-  GITHUB_TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  GITHUB_TOKEN_ENCRYPTION_KEY:
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 };
 
 const originalEnv = { ...process.env };
 
-function setConfigEnv(overrides: Record<string, string | undefined> = {}): void {
+function setConfigEnv(
+  overrides: Record<string, string | undefined> = {},
+): void {
   for (const key of managedKeys) {
     delete process.env[key];
   }
@@ -62,7 +66,9 @@ describe("BUG-16 API startup configuration validation", () => {
     expect(config.webOrigin).toBe("http://localhost:3000");
     expect(config.redisUrl).toBe("redis://localhost:6379");
     expect(config.analyzerUrl).toBe("http://localhost:8000");
-    expect(config.githubCallbackUrl).toBe("http://localhost:4000/auth/github/callback");
+    expect(config.githubCallbackUrl).toBe(
+      "http://localhost:4000/auth/github/callback",
+    );
     expect(config.r2Configured).toBe(false);
   });
 
@@ -76,7 +82,9 @@ describe("BUG-16 API startup configuration validation", () => {
 
   it("rejects malformed service URLs without exposing credential values in error messages", async () => {
     vi.resetModules();
-    setConfigEnv({ DATABASE_URL: "mysql://user:top-secret-password@localhost/db" });
+    setConfigEnv({
+      DATABASE_URL: "mysql://user:top-secret-password@localhost/db",
+    });
     await expect(import("./config.js")).rejects.toThrow(/DATABASE_URL/);
 
     let dbErrorMessage = "";
@@ -108,6 +116,8 @@ describe("BUG-16 API startup configuration validation", () => {
   it("rejects short JWT_SECRET values", async () => {
     vi.resetModules();
     setConfigEnv({ JWT_SECRET: "too-short" });
-    await expect(import("./config.js")).rejects.toThrow(/JWT_SECRET must be at least 32 characters/);
+    await expect(import("./config.js")).rejects.toThrow(
+      /JWT_SECRET must be at least 32 characters/,
+    );
   });
 });

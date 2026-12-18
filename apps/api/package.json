@@ -7,7 +7,7 @@
     "start": "node dist/server.js",
     "test": "vitest run src",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "cd ../.. && prisma migrate dev --schema apps/api/prisma/schema.prisma"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1176.0",

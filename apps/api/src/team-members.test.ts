@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   courseMembershipFindMany: vi.fn(),
   teamMemberCreateMany: vi.fn(),
   teamMemberFindMany: vi.fn(),
-  teamMemberDeleteMany: vi.fn()
+  teamMemberDeleteMany: vi.fn(),
 }));
 
 vi.mock("./db", () => ({
@@ -17,41 +17,49 @@ vi.mock("./db", () => ({
     teamMember: {
       createMany: mocks.teamMemberCreateMany,
       findMany: mocks.teamMemberFindMany,
-      deleteMany: mocks.teamMemberDeleteMany
-    }
-  }
+      deleteMany: mocks.teamMemberDeleteMany,
+    },
+  },
 }));
 
 vi.mock("./auth", () => ({
-  requireAuth: (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  requireAuth: (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
     res.locals.user = {
       id: req.header("x-user-id") ?? "student-1",
-      role: req.header("x-role") ?? "STUDENT"
+      role: req.header("x-role") ?? "STUDENT",
     };
     next();
-  }
+  },
 }));
 
 vi.mock("./scope-auth", () => ({
-  requirePrivateTeamScope: (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  requirePrivateTeamScope: (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
     res.locals.teamId = req.params.teamId;
     next();
-  }
+  },
 }));
 
 vi.mock("./storage", () => ({
   createAttachmentDownloadUrl: vi.fn(),
   createAttachmentUploadUrl: vi.fn(),
-  closeObjectStorage: vi.fn()
+  closeObjectStorage: vi.fn(),
 }));
 
 vi.mock("./analyzer-client", () => ({
-  analyzerPost: vi.fn()
+  analyzerPost: vi.fn(),
 }));
 
 vi.mock("./token-crypto", () => ({
   encryptGitHubToken: vi.fn(),
-  decryptGitHubToken: vi.fn()
+  decryptGitHubToken: vi.fn(),
 }));
 
 import { teamsRouter } from "./team-routes";
@@ -68,13 +76,14 @@ function teamContext(userId = "student-1", role = "STUDENT", isMember = true) {
       id: "course-1",
       name: "Course One",
       ownerId: "faculty-1",
-      memberships: role === "FACULTY" && userId === "faculty-1" ? [{ userId }] : []
+      memberships:
+        role === "FACULTY" && userId === "faculty-1" ? [{ userId }] : [],
     },
     members: isMember ? [{ userId }] : [],
     name: "Team Alpha",
     description: null,
     githubRepoUrl: null,
-    _count: { tasks: 0, contributionEvents: 0 }
+    _count: { tasks: 0, contributionEvents: 0 },
   }));
 }
 
@@ -83,18 +92,38 @@ beforeEach(() => {
   teamContext();
   mocks.courseMembershipFindMany.mockResolvedValue([
     { userId: "student-2" },
-    { userId: "student-3" }
+    { userId: "student-3" },
   ]);
   mocks.teamMemberCreateMany.mockResolvedValue({ count: 1 });
   mocks.teamMemberFindMany.mockImplementation((args: unknown) => {
-    if (typeof args === "object" && args !== null &&
-      "where" in args && typeof (args as { where: unknown }).where === "object") {
+    if (
+      typeof args === "object" &&
+      args !== null &&
+      "where" in args &&
+      typeof (args as { where: unknown }).where === "object"
+    ) {
       const where = (args as { where: { courseId?: unknown } }).where;
       if (where.courseId) return Promise.resolve([]);
     }
     return Promise.resolve([
-      { user: { id: "student-1", name: "Student One", githubId: "101", githubUsername: "one", avatarUrl: null } },
-      { user: { id: "student-2", name: "Student Two", githubId: "102", githubUsername: "two", avatarUrl: null } }
+      {
+        user: {
+          id: "student-1",
+          name: "Student One",
+          githubId: "101",
+          githubUsername: "one",
+          avatarUrl: null,
+        },
+      },
+      {
+        user: {
+          id: "student-2",
+          name: "Student Two",
+          githubId: "102",
+          githubUsername: "two",
+          avatarUrl: null,
+        },
+      },
     ]);
   });
   mocks.teamMemberDeleteMany.mockResolvedValue({ count: 1 });
@@ -109,20 +138,20 @@ describe("team member management", () => {
     expect(response.status).toBe(200);
     expect(mocks.teamMemberCreateMany).toHaveBeenCalledWith({
       data: [{ teamId: "team-1", userId: "student-2", courseId: "course-1" }],
-      skipDuplicates: true
+      skipDuplicates: true,
     });
     expect(response.body.members).toHaveLength(2);
     expect(response.body.members[1]).toMatchObject({
       id: "student-2",
       githubUsername: "two",
-      avatarUrl: "https://avatars.githubusercontent.com/u/102?v=4"
+      avatarUrl: "https://avatars.githubusercontent.com/u/102?v=4",
     });
   });
 
   it("deduplicates multiple selected IDs and relies on the database unique constraint", async () => {
     mocks.courseMembershipFindMany.mockResolvedValue([
       { userId: "student-2" },
-      { userId: "student-3" }
+      { userId: "student-3" },
     ]);
 
     const response = await request(app)
@@ -133,9 +162,9 @@ describe("team member management", () => {
     expect(mocks.teamMemberCreateMany).toHaveBeenCalledWith({
       data: [
         { teamId: "team-1", userId: "student-2", courseId: "course-1" },
-        { teamId: "team-1", userId: "student-3", courseId: "course-1" }
+        { teamId: "team-1", userId: "student-3", courseId: "course-1" },
       ],
-      skipDuplicates: true
+      skipDuplicates: true,
     });
   });
 
@@ -152,8 +181,12 @@ describe("team member management", () => {
 
   it("rejects a student already assigned to another team in the course", async () => {
     mocks.teamMemberFindMany.mockImplementation((args: unknown) => {
-      if (typeof args === "object" && args !== null &&
-        "where" in args && typeof (args as { where: unknown }).where === "object") {
+      if (
+        typeof args === "object" &&
+        args !== null &&
+        "where" in args &&
+        typeof (args as { where: unknown }).where === "object"
+      ) {
         const where = (args as { where: { courseId?: unknown } }).where;
         if (where.courseId) return Promise.resolve([{ userId: "student-2" }]);
       }
@@ -179,7 +212,7 @@ describe("team member management", () => {
 
     expect(response.status).toBe(204);
     expect(mocks.teamMemberDeleteMany).toHaveBeenCalledWith({
-      where: { teamId: "team-1", userId: "student-2" }
+      where: { teamId: "team-1", userId: "student-2" },
     });
   });
 

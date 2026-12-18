@@ -9,9 +9,16 @@ import {
   useDraggable,
   useDroppable,
   useSensor,
-  useSensors
+  useSensors,
 } from "@dnd-kit/core";
-import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { apiFetch } from "../lib/api";
 
 type Assignee = { id: string; name: string } | null;
@@ -52,15 +59,17 @@ const EXTENSION_TO_CONTENT_TYPE: Record<string, string> = {
   ".webp": "image/webp",
   ".gif": "image/gif",
   ".doc": "application/msword",
-  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".ppt": "application/vnd.ms-powerpoint",
-  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".pptx":
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   ".xls": "application/vnd.ms-excel",
-  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 const ALLOWED_ATTACHMENT_TYPES = new Set([
   ...Object.values(EXTENSION_TO_CONTENT_TYPE),
-  "application/x-zip-compressed"
+  "application/x-zip-compressed",
 ]);
 
 function resolveAttachmentContentType(file: File): string {
@@ -81,7 +90,7 @@ function TaskCard({
   task,
   onDelete,
   onDownload,
-  disabled
+  disabled,
 }: {
   task: BoardTask;
   onDelete: (task: BoardTask) => void;
@@ -90,12 +99,20 @@ function TaskCard({
 }) {
   const draggable = useDraggable({
     id: `drag-task-${task.id}`,
-    data: { kind: "task", taskId: task.id, columnId: task.columnId } satisfies DragData,
-    disabled
+    data: {
+      kind: "task",
+      taskId: task.id,
+      columnId: task.columnId,
+    } satisfies DragData,
+    disabled,
   });
   const droppable = useDroppable({
     id: `drop-task-${task.id}`,
-    data: { kind: "task", taskId: task.id, columnId: task.columnId } satisfies DragData
+    data: {
+      kind: "task",
+      taskId: task.id,
+      columnId: task.columnId,
+    } satisfies DragData,
   });
   const setNodeRef = (node: HTMLElement | null) => {
     draggable.setNodeRef(node);
@@ -107,9 +124,11 @@ function TaskCard({
     <article
       ref={setNodeRef}
       className={`taskCard${droppable.isOver ? " isDropTarget" : ""}${draggable.isDragging ? " isDragging" : ""}`}
-      style={transform
-        ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-        : undefined}
+      style={
+        transform
+          ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+          : undefined
+      }
     >
       <div className="taskCardHeader">
         <button
@@ -132,11 +151,19 @@ function TaskCard({
         </button>
       </div>
       <strong>{task.title}</strong>
-      {task.description && <p className="taskDescription">{task.description}</p>}
+      {task.description && (
+        <p className="taskDescription">{task.description}</p>
+      )}
       <div className="taskCardFooter">
-        {task.assignee && <span className="assigneePill">{task.assignee.name}</span>}
+        {task.assignee && (
+          <span className="assigneePill">{task.assignee.name}</span>
+        )}
         {task.attachmentKey && (
-          <button type="button" className="attachmentButton" onClick={() => onDownload(task)}>
+          <button
+            type="button"
+            className="attachmentButton"
+            onClick={() => onDownload(task)}
+          >
             Download attachment
           </button>
         )}
@@ -149,7 +176,7 @@ function AddTaskForm({
   teamId,
   columnId,
   disabled,
-  onCreate
+  onCreate,
 }: {
   teamId: string;
   columnId: string;
@@ -185,32 +212,42 @@ function AddTaskForm({
     }
     const contentType = resolveAttachmentContentType(file);
     if (!ALLOWED_ATTACHMENT_TYPES.has(contentType)) {
-      setError("Unsupported file type. Allowed: PDF, text/Markdown/CSV/JSON, ZIP, Office documents, and PNG/JPEG/WEBP/GIF images.");
+      setError(
+        "Unsupported file type. Allowed: PDF, text/Markdown/CSV/JSON, ZIP, Office documents, and PNG/JPEG/WEBP/GIF images.",
+      );
       return;
     }
 
     setUploading(true);
     setError("");
     try {
-      const signed = await apiFetch<{ uploadUrl: string; attachmentKey: string }>(
-        `/teams/${encodeURIComponent(teamId)}/files/presign-upload`,
-        {
-          method: "POST",
-          body: JSON.stringify({ fileName: file.name, contentType, sizeBytes: file.size })
-        }
-      );
+      const signed = await apiFetch<{
+        uploadUrl: string;
+        attachmentKey: string;
+      }>(`/teams/${encodeURIComponent(teamId)}/files/presign-upload`, {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType,
+          sizeBytes: file.size,
+        }),
+      });
       const uploadResponse = await fetch(signed.uploadUrl, {
         method: "PUT",
         headers: { "Content-Type": contentType },
-        body: file
+        body: file,
       });
       if (!uploadResponse.ok) {
-        throw new Error(`Upload to object storage failed (status ${uploadResponse.status}). Check R2 bucket CORS settings and try again.`);
+        throw new Error(
+          `Upload to object storage failed (status ${uploadResponse.status}). Check R2 bucket CORS settings and try again.`,
+        );
       }
       setAttachmentKey(signed.attachmentKey);
     } catch (cause) {
       if (cause instanceof TypeError) {
-        setError("Upload to object storage failed. Verify network connectivity and R2 CORS configuration.");
+        setError(
+          "Upload to object storage failed. Verify network connectivity and R2 CORS configuration.",
+        );
       } else {
         setError(errorText(cause));
       }
@@ -227,7 +264,7 @@ function AddTaskForm({
         columnId,
         title,
         ...(description.trim() ? { description: description.trim() } : {}),
-        ...(attachmentKey ? { attachmentKey } : {})
+        ...(attachmentKey ? { attachmentKey } : {}),
       });
       setTitle("");
       setDescription("");
@@ -269,13 +306,25 @@ function AddTaskForm({
           disabled={disabled || uploading}
           onClick={() => fileInput.current?.click()}
         >
-          {uploading ? "Uploading..." : attachmentKey ? "File attached" : "Attach file"}
+          {uploading
+            ? "Uploading..."
+            : attachmentKey
+              ? "File attached"
+              : "Attach file"}
         </button>
-        <button type="submit" className="primaryButton compactButton" disabled={disabled || uploading || !title.trim()}>
+        <button
+          type="submit"
+          className="primaryButton compactButton"
+          disabled={disabled || uploading || !title.trim()}
+        >
           Add task
         </button>
       </div>
-      {error && <p className="inlineError" role="alert">{error}</p>}
+      {error && (
+        <p className="inlineError" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -285,7 +334,7 @@ function BoardColumnView({
   disabled,
   onCreateTask,
   onDeleteTask,
-  onDownloadTask
+  onDownloadTask,
 }: {
   column: BoardColumn;
   disabled: boolean;
@@ -301,11 +350,11 @@ function BoardColumnView({
   const columnDrag = useDraggable({
     id: `drag-column-${column.id}`,
     data: { kind: "column", columnId: column.id } satisfies DragData,
-    disabled
+    disabled,
   });
   const columnDrop = useDroppable({
     id: `drop-column-${column.id}`,
-    data: { kind: "column", columnId: column.id } satisfies DragData
+    data: { kind: "column", columnId: column.id } satisfies DragData,
   });
 
   return (
@@ -337,7 +386,9 @@ function BoardColumnView({
             onDownload={onDownloadTask}
           />
         ))}
-        {column.tasks.length === 0 && <p className="columnDropHint">Drop a task here</p>}
+        {column.tasks.length === 0 && (
+          <p className="columnDropHint">Drop a task here</p>
+        )}
       </div>
       <AddTaskForm
         teamId={column.teamId}
@@ -351,7 +402,7 @@ function BoardColumnView({
 
 export function KanbanBoard({
   teamId,
-  onTaskCountChange
+  onTaskCountChange,
 }: {
   teamId: string;
   onTaskCountChange?: (taskCount: number) => void;
@@ -363,19 +414,21 @@ export function KanbanBoard({
   const [newColumnTitle, setNewColumnTitle] = useState("");
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor)
+    useSensor(KeyboardSensor),
   );
 
   const loadBoard = useCallback(async () => {
     const result = await apiFetch<{ columns: BoardColumn[] }>(
-      `/teams/${encodeURIComponent(teamId)}/board`
+      `/teams/${encodeURIComponent(teamId)}/board`,
     );
     setColumns(result.columns);
   }, [teamId]);
 
   useEffect(() => {
     if (!loading && onTaskCountChange) {
-      onTaskCountChange(columns.reduce((sum, column) => sum + column.tasks.length, 0));
+      onTaskCountChange(
+        columns.reduce((sum, column) => sum + column.tasks.length, 0),
+      );
     }
   }, [columns, loading, onTaskCountChange]);
 
@@ -404,15 +457,25 @@ export function KanbanBoard({
     description?: string;
     attachmentKey?: string;
   }) {
-    const task = await apiFetch<BoardTask>(`/teams/${encodeURIComponent(teamId)}/tasks`, {
-      method: "POST",
-      body: JSON.stringify(input)
-    });
-    setColumns((current) => current.map((column) =>
-      column.id === input.columnId
-        ? { ...column, tasks: [...column.tasks, task].sort((a, b) => a.position - b.position) }
-        : column
-    ));
+    const task = await apiFetch<BoardTask>(
+      `/teams/${encodeURIComponent(teamId)}/tasks`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+    setColumns((current) =>
+      current.map((column) =>
+        column.id === input.columnId
+          ? {
+              ...column,
+              tasks: [...column.tasks, task].sort(
+                (a, b) => a.position - b.position,
+              ),
+            }
+          : column,
+      ),
+    );
   }
 
   async function createColumn(event: FormEvent<HTMLFormElement>) {
@@ -424,10 +487,13 @@ export function KanbanBoard({
     setBusy(true);
     setError("");
     try {
-      await apiFetch<BoardColumn>(`/teams/${encodeURIComponent(teamId)}/columns`, {
-        method: "POST",
-        body: JSON.stringify({ title })
-      });
+      await apiFetch<BoardColumn>(
+        `/teams/${encodeURIComponent(teamId)}/columns`,
+        {
+          method: "POST",
+          body: JSON.stringify({ title }),
+        },
+      );
       setNewColumnTitle("");
       await loadBoard();
     } catch (cause) {
@@ -446,12 +512,14 @@ export function KanbanBoard({
     try {
       await apiFetch<void>(
         `/teams/${encodeURIComponent(teamId)}/tasks/${encodeURIComponent(task.id)}`,
-        { method: "DELETE" }
+        { method: "DELETE" },
       );
-      setColumns((current) => current.map((column) => ({
-        ...column,
-        tasks: column.tasks.filter((item) => item.id !== task.id)
-      })));
+      setColumns((current) =>
+        current.map((column) => ({
+          ...column,
+          tasks: column.tasks.filter((item) => item.id !== task.id),
+        })),
+      );
     } catch (cause) {
       setError(errorText(cause));
     } finally {
@@ -470,7 +538,7 @@ export function KanbanBoard({
     }
     try {
       const result = await apiFetch<{ downloadUrl: string }>(
-        `/teams/${encodeURIComponent(teamId)}/files/presign-download?key=${encodeURIComponent(task.attachmentKey)}`
+        `/teams/${encodeURIComponent(teamId)}/files/presign-download?key=${encodeURIComponent(task.attachmentKey)}`,
       );
       downloadTab.location.href = result.downloadUrl;
     } catch (cause) {
@@ -480,7 +548,9 @@ export function KanbanBoard({
   }
 
   async function moveColumn(activeColumnId: string, targetColumnId: string) {
-    const targetPosition = columns.findIndex((column) => column.id === targetColumnId);
+    const targetPosition = columns.findIndex(
+      (column) => column.id === targetColumnId,
+    );
     if (targetPosition < 0 || activeColumnId === targetColumnId) {
       return;
     }
@@ -489,7 +559,7 @@ export function KanbanBoard({
     try {
       await apiFetch<void>(
         `/teams/${encodeURIComponent(teamId)}/columns/${encodeURIComponent(activeColumnId)}/move`,
-        { method: "PATCH", body: JSON.stringify({ position: targetPosition }) }
+        { method: "PATCH", body: JSON.stringify({ position: targetPosition }) },
       );
       await loadBoard();
     } catch (cause) {
@@ -501,12 +571,19 @@ export function KanbanBoard({
 
   async function moveTask(activeTaskId: string, target: DragData) {
     const sourceColumn = columns.find((column) =>
-      column.tasks.some((task) => task.id === activeTaskId)
+      column.tasks.some((task) => task.id === activeTaskId),
     );
     const targetColumnId = target.columnId;
     const targetColumn = columns.find((column) => column.id === targetColumnId);
-    const movingTask = sourceColumn?.tasks.find((task) => task.id === activeTaskId);
-    if (!sourceColumn || !targetColumn || !movingTask || target.kind === "column" && targetColumn.id === sourceColumn.id) {
+    const movingTask = sourceColumn?.tasks.find(
+      (task) => task.id === activeTaskId,
+    );
+    if (
+      !sourceColumn ||
+      !targetColumn ||
+      !movingTask ||
+      (target.kind === "column" && targetColumn.id === sourceColumn.id)
+    ) {
       return;
     }
     if (target.kind === "task" && target.taskId === activeTaskId) {
@@ -514,40 +591,72 @@ export function KanbanBoard({
     }
 
     const sameColumn = sourceColumn.id === targetColumn.id;
-    const sourceRemaining = sourceColumn.tasks.filter((task) => task.id !== activeTaskId);
-    const destinationTasks = sameColumn ? sourceRemaining : [...targetColumn.tasks];
-    const targetIndex = target.kind === "task"
-      ? destinationTasks.findIndex((task) => task.id === target.taskId)
-      : destinationTasks.length;
-    destinationTasks.splice(targetIndex < 0 ? destinationTasks.length : targetIndex, 0, {
-      ...movingTask,
-      columnId: targetColumn.id
-    });
+    const sourceRemaining = sourceColumn.tasks.filter(
+      (task) => task.id !== activeTaskId,
+    );
+    const destinationTasks = sameColumn
+      ? sourceRemaining
+      : [...targetColumn.tasks];
+    const targetIndex =
+      target.kind === "task"
+        ? destinationTasks.findIndex((task) => task.id === target.taskId)
+        : destinationTasks.length;
+    destinationTasks.splice(
+      targetIndex < 0 ? destinationTasks.length : targetIndex,
+      0,
+      {
+        ...movingTask,
+        columnId: targetColumn.id,
+      },
+    );
 
-    const updates: Array<{ task: BoardTask; columnId: string; position: number }> = [];
+    const updates: Array<{
+      task: BoardTask;
+      columnId: string;
+      position: number;
+    }> = [];
     if (!sameColumn) {
-      sourceRemaining.forEach((task, position) => updates.push({ task, columnId: sourceColumn.id, position }));
+      sourceRemaining.forEach((task, position) =>
+        updates.push({ task, columnId: sourceColumn.id, position }),
+      );
     }
-    destinationTasks.forEach((task, position) => updates.push({ task, columnId: targetColumn.id, position }));
-    const changed = updates.filter(({ task, columnId, position }) =>
-      task.columnId !== columnId || task.position !== position
+    destinationTasks.forEach((task, position) =>
+      updates.push({ task, columnId: targetColumn.id, position }),
+    );
+    const changed = updates.filter(
+      ({ task, columnId, position }) =>
+        task.columnId !== columnId || task.position !== position,
     );
     if (changed.length === 0) {
       return;
     }
 
     const reorderedColumns = sameColumn
-      ? [{ columnId: targetColumn.id, taskIds: destinationTasks.map((task) => task.id) }]
+      ? [
+          {
+            columnId: targetColumn.id,
+            taskIds: destinationTasks.map((task) => task.id),
+          },
+        ]
       : [
-          { columnId: sourceColumn.id, taskIds: sourceRemaining.map((task) => task.id) },
-          { columnId: targetColumn.id, taskIds: destinationTasks.map((task) => task.id) }
+          {
+            columnId: sourceColumn.id,
+            taskIds: sourceRemaining.map((task) => task.id),
+          },
+          {
+            columnId: targetColumn.id,
+            taskIds: destinationTasks.map((task) => task.id),
+          },
         ];
 
     const optimisticColumns = columns.map((column) => {
       if (column.id === sourceColumn.id && !sameColumn) {
         return {
           ...column,
-          tasks: sourceRemaining.map((task, position) => ({ ...task, position }))
+          tasks: sourceRemaining.map((task, position) => ({
+            ...task,
+            position,
+          })),
         };
       }
       if (column.id === targetColumn.id) {
@@ -556,8 +665,8 @@ export function KanbanBoard({
           tasks: destinationTasks.map((task, position) => ({
             ...task,
             columnId: targetColumn.id,
-            position
-          }))
+            position,
+          })),
         };
       }
       return column;
@@ -568,18 +677,20 @@ export function KanbanBoard({
     setBusy(true);
     setError("");
     try {
-      const updatedBoard = await apiFetch<{ teamId: string; columns: BoardColumn[] }>(
-        `/teams/${encodeURIComponent(teamId)}/tasks/reorder`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ columns: reorderedColumns })
-        }
-      );
+      const updatedBoard = await apiFetch<{
+        teamId: string;
+        columns: BoardColumn[];
+      }>(`/teams/${encodeURIComponent(teamId)}/tasks/reorder`, {
+        method: "PATCH",
+        body: JSON.stringify({ columns: reorderedColumns }),
+      });
       setColumns(updatedBoard.columns);
     } catch (cause) {
       setColumns(previousColumns);
       setError(errorText(cause));
-      await loadBoard().catch((reloadError: unknown) => setError(errorText(reloadError)));
+      await loadBoard().catch((reloadError: unknown) =>
+        setError(errorText(reloadError)),
+      );
     } finally {
       setBusy(false);
     }
@@ -610,12 +721,20 @@ export function KanbanBoard({
         </div>
         <span className="readOnlyBadge">Private board</span>
       </div>
-      {error && <p className="errorMessage" role="alert">{error}</p>}
+      {error && (
+        <p className="errorMessage" role="alert">
+          {error}
+        </p>
+      )}
       {loading ? (
         <p className="mutedText">Loading board...</p>
       ) : (
         <>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+          >
             <div className="kanbanBoard">
               {columns.map((column) => (
                 <BoardColumnView
@@ -637,14 +756,20 @@ export function KanbanBoard({
                   maxLength={80}
                   disabled={busy}
                 />
-                <button className="secondaryButton" type="submit" disabled={busy || !newColumnTitle.trim()}>
+                <button
+                  className="secondaryButton"
+                  type="submit"
+                  disabled={busy || !newColumnTitle.trim()}
+                >
                   Add column
                 </button>
               </form>
             </div>
           </DndContext>
           {columns.length === 0 && (
-            <p className="emptyState boardEmpty">Create your first column to start the team board.</p>
+            <p className="emptyState boardEmpty">
+              Create your first column to start the team board.
+            </p>
           )}
         </>
       )}

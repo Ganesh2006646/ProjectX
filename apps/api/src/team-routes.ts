@@ -2,7 +2,7 @@
 import { Prisma, Role } from "@prisma/client";
 import { Response, Router } from "express";
 import { analyzerPost } from "./analyzer-client";
-import { requireAuth } from "./auth";
+import { requireAuth, type AuthUser } from "./auth";
 import { prisma } from "./db";
 import { requirePrivateTeamScope } from "./scope-auth";
 import {
@@ -10,16 +10,17 @@ import {
   createAttachmentUploadUrl,
   normalizeAllowedAttachmentContentType,
   ObjectStorageError,
-  validateAttachmentSizeBytes
+  validateAttachmentSizeBytes,
 } from "./storage";
 import { resolveGitHubAvatarUrl } from "./github-profile";
 import {
   fetchGitHubRepositoryReadme,
   GitHubRepoError,
   parseAndNormalizeGitHubRepoUrl,
-  verifyGitHubRepositoryAccess
+  verifyGitHubRepositoryAccess,
 } from "./github-repo";
 import { decryptGitHubToken } from "./token-crypto";
+import { containsShowcaseSecret, presentShowcase, showcaseContent, showcaseSelect } from "./showcase";
 
 const attachmentExpirySeconds = 15 * 60;
 export const SHOWCASE_SUMMARY_MAX_LENGTH = 3000;
@@ -29,11 +30,13 @@ function getTeamId(res: Response): string {
 }
 
 function isTeamAttachmentKey(teamId: string, key: unknown): key is string {
-  return typeof key === "string" &&
+  return (
+    typeof key === "string" &&
     key.startsWith(`teams/${teamId}/`) &&
     key.length > `teams/${teamId}/`.length &&
     !key.includes("\\") &&
-    !key.split("/").includes("..");
+    !key.split("/").includes("..")
+  );
 }
 
 function safeFileName(value: unknown): string | undefined {
@@ -42,13 +45,17 @@ function safeFileName(value: unknown): string | undefined {
   }
   const baseName = value.replace(/\\/g, "/").split("/").pop();
   const safeName = baseName?.replace(/[^a-zA-Z0-9._-]/g, "_");
-  return safeName && safeName !== "." && safeName !== ".." ? safeName : undefined;
+  return safeName && safeName !== "." && safeName !== ".."
+    ? safeName
+    : undefined;
 }
 
 function isContentType(value: unknown): value is string {
-  return typeof value === "string" &&
+  return (
+    typeof value === "string" &&
     value.length <= 200 &&
-    /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+$/.test(value);
+    /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+$/.test(value)
+  );
 }
 
 function sendError(res: Response, status: number, error: string): void {
@@ -71,21 +78,23 @@ async function getTeamMemberContext(teamId: string, userId: string) {
       course: {
         select: {
           ownerId: true,
-          memberships: { where: { userId }, select: { userId: true } }
-        }
+          memberships: { where: { userId }, select: { userId: true } },
+        },
       },
-      members: { where: { userId }, select: { userId: true } }
-    }
+      members: { where: { userId }, select: { userId: true } },
+    },
   });
 }
 
 function canManageTeamMembers(
   user: { id: string; role: string },
-  team: NonNullable<Awaited<ReturnType<typeof getTeamMemberContext>>>
+  team: NonNullable<Awaited<ReturnType<typeof getTeamMemberContext>>>,
 ): boolean {
-  return user.role === "ADMIN" ||
+  return (
+    user.role === "ADMIN" ||
     (["FACULTY", "INSTRUCTOR"].includes(user.role) &&
-      (team.course.ownerId === user.id || team.course.memberships.length > 0));
+      (team.course.ownerId === user.id || team.course.memberships.length > 0))
+  );
 }
 
 function presentMember(user: {
@@ -99,7 +108,7 @@ function presentMember(user: {
     id: user.id,
     name: user.name,
     githubUsername: user.githubUsername,
-    avatarUrl: resolveGitHubAvatarUrl(user.githubId, user.avatarUrl)
+    avatarUrl: resolveGitHubAvatarUrl(user.githubId, user.avatarUrl),
   };
 }
 
@@ -119,12 +128,27 @@ teamsRouter.get("/:teamId", async (_req, res, next) => {
             id: true,
             name: true,
             ownerId: true,
-            memberships: { where: { userId: user.id }, select: { userId: true } }
-          }
+            memberships: {
+              where: { userId: user.id },
+              select: { userId: true },
+            },
+          },
         },
-        members: { select: { user: { select: { id: true, name: true, githubId: true, githubUsername: true, avatarUrl: true } } } },
-        _count: { select: { tasks: true, contributionEvents: true } }
-      }
+        members: {
+          select: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                githubId: true,
+                githubUsername: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        _count: { select: { tasks: true, contributionEvents: true } },
+      },
     });
     if (!team) {
       sendError(res, 404, "Team not found");
@@ -132,19 +156,24 @@ teamsRouter.get("/:teamId", async (_req, res, next) => {
     }
     const membershipContext = {
       courseId: team.course.id,
-      course: { ownerId: team.course.ownerId, memberships: team.course.memberships },
+      course: {
+        ownerId: team.course.ownerId,
+        memberships: team.course.memberships,
+      },
       members: team.members
         .filter(({ user: member }) => member.id === user.id)
-        .map(({ user: member }) => ({ userId: member.id }))
+        .map(({ user: member }) => ({ userId: member.id })),
     };
     const canManageMembers = canManageTeamMembers(user, membershipContext);
-    const canManageRepository = canManageMembers || membershipContext.members.length > 0;
-    const account = canManageRepository && typeof prisma.user?.findUnique === "function"
-      ? await prisma.user.findUnique({
-          where: { id: user.id },
-          select: { githubAccessTokenEncrypted: true }
-        })
-      : null;
+    const canManageRepository =
+      canManageMembers || membershipContext.members.length > 0;
+    const account =
+      canManageRepository && typeof prisma.user?.findUnique === "function"
+        ? await prisma.user.findUnique({
+            where: { id: user.id },
+            select: { githubAccessTokenEncrypted: true },
+          })
+        : null;
     res.json({
       team: {
         id: team.id,
@@ -159,8 +188,8 @@ teamsRouter.get("/:teamId", async (_req, res, next) => {
         canManageRepository,
         hasGitHubRepoAccess: Boolean(account?.githubAccessTokenEncrypted),
         taskCount: team._count.tasks,
-        contributionCount: team._count.contributionEvents
-      }
+        contributionCount: team._count.contributionEvents,
+      },
     });
   } catch (error) {
     next(error);
@@ -190,20 +219,28 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
         course: {
           select: {
             ownerId: true,
-            memberships: { where: { userId: user.id }, select: { userId: true } }
-          }
+            memberships: {
+              where: { userId: user.id },
+              select: { userId: true },
+            },
+          },
         },
-        members: { where: { userId: user.id }, select: { userId: true } }
-      }
+        members: { where: { userId: user.id }, select: { userId: true } },
+      },
     });
     if (!team) {
       sendError(res, 404, "Team not found");
       return;
     }
 
-    const canManageRepo = canManageTeamMembers(user, team) || team.members.length > 0;
+    const canManageRepo =
+      canManageTeamMembers(user, team) || team.members.length > 0;
     if (!canManageRepo) {
-      sendError(res, 403, "You do not have permission to manage this team's repository");
+      sendError(
+        res,
+        403,
+        "You do not have permission to manage this team's repository",
+      );
       return;
     }
 
@@ -211,7 +248,7 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
       await prisma.$transaction(async (transaction) => {
         await transaction.team.update({
           where: { id: teamId },
-          data: { githubRepoUrl: null, readmeContent: null }
+          data: { githubRepoUrl: null, readmeContent: null },
         });
         await transaction.readmeEmbedding.deleteMany({ where: { teamId } });
       });
@@ -219,7 +256,7 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
         teamId,
         repoUrl: null,
         readmeSynced: false,
-        embeddingUpdated: false
+        embeddingUpdated: false,
       });
       return;
     }
@@ -229,7 +266,9 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
       parsed = parseAndNormalizeGitHubRepoUrl(rawUrl);
     } catch (error) {
       if (error instanceof GitHubRepoError) {
-        res.status(error.status).json({ error: error.message, code: error.code });
+        res
+          .status(error.status)
+          .json({ error: error.message, code: error.code });
         return;
       }
       throw error;
@@ -237,13 +276,14 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
 
     const account = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { githubAccessTokenEncrypted: true }
+      select: { githubAccessTokenEncrypted: true },
     });
     if (!account?.githubAccessTokenEncrypted) {
       res.status(403).json({
-        error: "Please sign in with GitHub again to grant repository verification permissions.",
+        error:
+          "Please sign in with GitHub again to grant repository verification permissions.",
         code: "GITHUB_REAUTH_REQUIRED",
-        reauthRequired: true
+        reauthRequired: true,
       });
       return;
     }
@@ -253,9 +293,10 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
       accessToken = decryptGitHubToken(account.githubAccessTokenEncrypted);
     } catch {
       res.status(403).json({
-        error: "Your stored GitHub authorization could not be read. Please sign in with GitHub again.",
+        error:
+          "Your stored GitHub authorization could not be read. Please sign in with GitHub again.",
         code: "GITHUB_REAUTH_REQUIRED",
-        reauthRequired: true
+        reauthRequired: true,
       });
       return;
     }
@@ -266,14 +307,16 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
         owner: parsed.owner,
         repo: parsed.repo,
         accessToken,
-        userRole: user.role
+        userRole: user.role,
       });
     } catch (error) {
       if (error instanceof GitHubRepoError) {
         res.status(error.status).json({
           error: error.message,
           code: error.code,
-          ...(error.code === "GITHUB_REAUTH_REQUIRED" ? { reauthRequired: true } : {})
+          ...(error.code === "GITHUB_REAUTH_REQUIRED"
+            ? { reauthRequired: true }
+            : {}),
         });
         return;
       }
@@ -285,19 +328,21 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
       readmeContent = await fetchGitHubRepositoryReadme({
         owner: verified.owner,
         repo: verified.repo,
-        accessToken
+        accessToken,
       });
     } catch {
       readmeContent = undefined;
     }
 
-    const repoChanged = !team.githubRepoUrl ||
+    const repoChanged =
+      !team.githubRepoUrl ||
       team.githubRepoUrl.toLowerCase() !== verified.canonicalUrl.toLowerCase();
-    const nextReadmeContent = readmeContent !== undefined
-      ? readmeContent
-      : repoChanged
-        ? null
-        : undefined;
+    const nextReadmeContent =
+      readmeContent !== undefined
+        ? readmeContent
+        : repoChanged
+          ? null
+          : undefined;
 
     let outcome: "updated" | "conflict";
     try {
@@ -305,9 +350,12 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
         const conflictingTeam = await transaction.team.findFirst({
           where: {
             id: { not: teamId },
-            githubRepoUrl: { equals: verified.canonicalUrl, mode: "insensitive" }
+            githubRepoUrl: {
+              equals: verified.canonicalUrl,
+              mode: "insensitive",
+            },
           },
-          select: { id: true }
+          select: { id: true },
         });
         if (conflictingTeam) {
           return "conflict";
@@ -316,19 +364,27 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
           where: { id: teamId },
           data: {
             githubRepoUrl: verified.canonicalUrl,
-            ...(nextReadmeContent !== undefined ? { readmeContent: nextReadmeContent } : {})
-          }
+            ...(nextReadmeContent !== undefined
+              ? { readmeContent: nextReadmeContent }
+              : {}),
+          },
         });
-        if (repoChanged || (nextReadmeContent !== undefined && !nextReadmeContent?.trim())) {
+        if (
+          repoChanged ||
+          (nextReadmeContent !== undefined && !nextReadmeContent?.trim())
+        ) {
           await transaction.readmeEmbedding.deleteMany({ where: { teamId } });
         }
         return "updated";
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
         res.status(409).json({
           error: "This GitHub repository is already linked to another team.",
-          code: "REPOSITORY_ALREADY_LINKED"
+          code: "REPOSITORY_ALREADY_LINKED",
         });
         return;
       }
@@ -338,7 +394,7 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
     if (outcome === "conflict") {
       res.status(409).json({
         error: "This GitHub repository is already linked to another team.",
-        code: "REPOSITORY_ALREADY_LINKED"
+        code: "REPOSITORY_ALREADY_LINKED",
       });
       return;
     }
@@ -349,7 +405,7 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
         await analyzerPost("/embed/readme", {
           team_id: teamId,
           course_id: team.courseId,
-          text: readmeContent
+          text: readmeContent,
         });
         embeddingUpdated = true;
       } catch {
@@ -362,7 +418,7 @@ teamsRouter.patch("/:teamId/repository", async (req, res, next) => {
       repoUrl: verified.canonicalUrl,
       isPrivate: verified.isPrivate,
       readmeSynced: typeof readmeContent === "string",
-      embeddingUpdated
+      embeddingUpdated,
     });
   } catch (error) {
     next(error);
@@ -377,11 +433,14 @@ teamsRouter.post("/:teamId/members", async (req, res, next) => {
       sendError(res, 400, "memberIds must be an array of student IDs");
       return;
     }
-    const memberIds = Array.from(new Set(
-      req.body.memberIds.filter((memberId: unknown): memberId is string =>
-        typeof memberId === "string" && memberId.length > 0
-      )
-    ));
+    const memberIds = Array.from(
+      new Set(
+        req.body.memberIds.filter(
+          (memberId: unknown): memberId is string =>
+            typeof memberId === "string" && memberId.length > 0,
+        ),
+      ),
+    );
     if (memberIds.length === 0) {
       sendError(res, 400, "Select at least one student to add");
       return;
@@ -402,13 +461,17 @@ teamsRouter.post("/:teamId/members", async (req, res, next) => {
       where: {
         courseId: team.courseId,
         userId: { in: memberIds },
-        user: { role: "STUDENT" }
+        user: { role: "STUDENT" },
       },
-      select: { userId: true }
+      select: { userId: true },
     });
     const eligibleIds = new Set(eligibleMembers.map(({ userId }) => userId));
     if (memberIds.some((memberId) => !eligibleIds.has(memberId))) {
-      sendError(res, 400, "Only students enrolled in this course can join its team");
+      sendError(
+        res,
+        400,
+        "Only students enrolled in this course can join its team",
+      );
       return;
     }
 
@@ -416,30 +479,45 @@ teamsRouter.post("/:teamId/members", async (req, res, next) => {
       where: {
         courseId: team.courseId,
         userId: { in: memberIds },
-        teamId: { not: teamId }
+        teamId: { not: teamId },
       },
-      select: { userId: true }
+      select: { userId: true },
     });
     if (existingMemberships.length > 0) {
       res.status(409).json({
-        error: "A selected student is already assigned to another team in this course",
-        code: "STUDENT_ALREADY_IN_TEAM"
+        error:
+          "A selected student is already assigned to another team in this course",
+        code: "STUDENT_ALREADY_IN_TEAM",
       });
       return;
     }
 
     await prisma.teamMember.createMany({
-      data: memberIds.map((userId) => ({ teamId, userId, courseId: team.courseId })),
-      skipDuplicates: true
+      data: memberIds.map((userId) => ({
+        teamId,
+        userId,
+        courseId: team.courseId,
+      })),
+      skipDuplicates: true,
     });
     const members = await prisma.teamMember.findMany({
       where: { teamId },
       orderBy: { user: { name: "asc" } },
       select: {
-        user: { select: { id: true, name: true, githubId: true, githubUsername: true, avatarUrl: true } }
-      }
+        user: {
+          select: {
+            id: true,
+            name: true,
+            githubId: true,
+            githubUsername: true,
+            avatarUrl: true,
+          },
+        },
+      },
     });
-    res.json({ members: members.map(({ user: member }) => presentMember(member)) });
+    res.json({
+      members: members.map(({ user: member }) => presentMember(member)),
+    });
   } catch (error) {
     next(error);
   }
@@ -464,7 +542,9 @@ teamsRouter.delete("/:teamId/members/:studentId", async (req, res, next) => {
       sendError(res, 403, "Team members can only remove themselves");
       return;
     }
-    const result = await prisma.teamMember.deleteMany({ where: { teamId, userId: studentId } });
+    const result = await prisma.teamMember.deleteMany({
+      where: { teamId, userId: studentId },
+    });
     if (result.count === 0) {
       sendError(res, 404, "Team member not found");
       return;
@@ -480,7 +560,7 @@ teamsRouter.get("/:teamId/readme", async (_req, res, next) => {
     const teamId = getTeamId(res);
     const team = await prisma.team.findUnique({
       where: { id: teamId },
-      select: { readmeContent: true }
+      select: { readmeContent: true },
     });
     if (!team) {
       sendError(res, 404, "Team not found");
@@ -508,8 +588,8 @@ teamsRouter.get("/:teamId/contributions", async (_req, res, next) => {
         astBreakdown: true,
         anomalyFlags: true,
         createdAt: true,
-        user: { select: { id: true, name: true } }
-      }
+        user: { select: { id: true, name: true } },
+      },
     });
     res.json({ teamId, contributions });
   } catch (error) {
@@ -521,25 +601,39 @@ teamsRouter.get("/:teamId/heatmap", async (req, res, next) => {
   try {
     const teamId = getTeamId(res);
     const requestedDays = Number(req.query.days ?? 90);
-    const days = Number.isInteger(requestedDays) ? Math.min(365, Math.max(7, requestedDays)) : 90;
+    const days = Number.isInteger(requestedDays)
+      ? Math.min(365, Math.max(7, requestedDays))
+      : 90;
     const since = new Date();
     since.setUTCDate(since.getUTCDate() - days);
     const events = await prisma.contributionEvent.findMany({
       where: { teamId, createdAt: { gte: since }, eventType: "push" },
       orderBy: { createdAt: "asc" },
-      select: { createdAt: true, astScore: true, astBreakdown: true }
+      select: { createdAt: true, astScore: true, astBreakdown: true },
     });
-    const byDate = new Map<string, { count: number; score: number; breakdown: Record<string, number> }>();
+    const byDate = new Map<
+      string,
+      { count: number; score: number; breakdown: Record<string, number> }
+    >();
     for (const event of events) {
       const date = event.createdAt.toISOString().slice(0, 10);
       const day = byDate.get(date) ?? {
         count: 0,
         score: 0,
-        breakdown: { functions: 0, controlFlow: 0, typesClasses: 0, importsHandlers: 0 }
+        breakdown: {
+          functions: 0,
+          controlFlow: 0,
+          typesClasses: 0,
+          importsHandlers: 0,
+        },
       };
       day.count += 1;
       day.score += event.astScore ?? 0;
-      if (event.astBreakdown && typeof event.astBreakdown === "object" && !Array.isArray(event.astBreakdown)) {
+      if (
+        event.astBreakdown &&
+        typeof event.astBreakdown === "object" &&
+        !Array.isArray(event.astBreakdown)
+      ) {
         for (const [key, value] of Object.entries(event.astBreakdown)) {
           if (typeof value === "number") {
             day.breakdown[key] = (day.breakdown[key] ?? 0) + value;
@@ -551,7 +645,7 @@ teamsRouter.get("/:teamId/heatmap", async (req, res, next) => {
     res.json({
       teamId,
       days,
-      heatmap: Array.from(byDate, ([date, value]) => ({ date, ...value }))
+      heatmap: Array.from(byDate, ([date, value]) => ({ date, ...value })),
     });
   } catch (error) {
     next(error);
@@ -571,8 +665,8 @@ teamsRouter.get("/:teamId/anomalies", async (_req, res, next) => {
         createdAt: true,
         astScore: true,
         anomalyFlags: true,
-        metadata: true
-      }
+        metadata: true,
+      },
     });
     res.json({ teamId, anomalies: events });
   } catch (error) {
@@ -589,9 +683,9 @@ teamsRouter.get("/:teamId/board", async (_req, res, next) => {
       include: {
         tasks: {
           orderBy: { position: "asc" },
-          include: { assignee: { select: { id: true, name: true } } }
-        }
-      }
+          include: { assignee: { select: { id: true, name: true } } },
+        },
+      },
     });
     res.json({ teamId, columns });
   } catch (error) {
@@ -606,7 +700,8 @@ teamsRouter.post("/:teamId/columns", async (req, res, next) => {
       sendError(res, 400, "A JSON request body is required");
       return;
     }
-    const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
+    const title =
+      typeof req.body.title === "string" ? req.body.title.trim() : "";
     if (!title || title.length > 80) {
       sendError(res, 400, "Column title must be between 1 and 80 characters");
       return;
@@ -615,15 +710,15 @@ teamsRouter.post("/:teamId/columns", async (req, res, next) => {
     const column = await prisma.$transaction(async (transaction) => {
       const currentPosition = await transaction.boardColumn.aggregate({
         where: { teamId },
-        _max: { position: true }
+        _max: { position: true },
       });
       return transaction.boardColumn.create({
         data: {
           teamId,
           title,
-          position: (currentPosition._max.position ?? -1) + 1
+          position: (currentPosition._max.position ?? -1) + 1,
         },
-        include: { tasks: true }
+        include: { tasks: true },
       });
     });
     res.status(201).json(column);
@@ -641,7 +736,11 @@ teamsRouter.patch("/:teamId/columns/:columnId/move", async (req, res, next) => {
       return;
     }
     const position = req.body.position;
-    if (typeof position !== "number" || !Number.isInteger(position) || position < 0) {
+    if (
+      typeof position !== "number" ||
+      !Number.isInteger(position) ||
+      position < 0
+    ) {
       sendError(res, 400, "position must be a non-negative integer");
       return;
     }
@@ -650,31 +749,41 @@ teamsRouter.patch("/:teamId/columns/:columnId/move", async (req, res, next) => {
       const columns = await transaction.boardColumn.findMany({
         where: { teamId },
         orderBy: { position: "asc" },
-        select: { id: true, position: true }
+        select: { id: true, position: true },
       });
       const fromIndex = columns.findIndex((column) => column.id === columnId);
       if (fromIndex === -1) {
-        return { kind: "error" as const, error: "Board column not found", status: 404 };
+        return {
+          kind: "error" as const,
+          error: "Board column not found",
+          status: 404,
+        };
       }
       if (position >= columns.length) {
-        return { kind: "error" as const, error: "position is outside the board", status: 400 };
+        return {
+          kind: "error" as const,
+          error: "position is outside the board",
+          status: 400,
+        };
       }
       const reordered = [...columns];
       const [moved] = reordered.splice(fromIndex, 1);
       reordered.splice(position, 0, moved);
 
-      const lowestPosition = Math.min(...columns.map((column) => column.position));
+      const lowestPosition = Math.min(
+        ...columns.map((column) => column.position),
+      );
       const temporaryStart = lowestPosition - columns.length;
       for (const [index, column] of reordered.entries()) {
         await transaction.boardColumn.update({
           where: { id: column.id },
-          data: { position: temporaryStart - index }
+          data: { position: temporaryStart - index },
         });
       }
       for (const [index, column] of reordered.entries()) {
         await transaction.boardColumn.update({
           where: { id: column.id },
-          data: { position: index }
+          data: { position: index },
         });
       }
       return { kind: "success" as const };
@@ -697,7 +806,8 @@ teamsRouter.post("/:teamId/tasks", async (req, res, next) => {
       sendError(res, 400, "A JSON request body is required");
       return;
     }
-    const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
+    const title =
+      typeof req.body.title === "string" ? req.body.title.trim() : "";
     const columnId = req.body.columnId;
     const description = req.body.description;
     const assigneeId = req.body.assigneeId;
@@ -712,7 +822,11 @@ teamsRouter.post("/:teamId/tasks", async (req, res, next) => {
       sendError(res, 400, "columnId is required");
       return;
     }
-    if (description !== undefined && description !== null && typeof description !== "string") {
+    if (
+      description !== undefined &&
+      description !== null &&
+      typeof description !== "string"
+    ) {
       sendError(res, 400, "description must be a string");
       return;
     }
@@ -720,7 +834,11 @@ teamsRouter.post("/:teamId/tasks", async (req, res, next) => {
       sendError(res, 400, "description must be 20000 characters or fewer");
       return;
     }
-    if (assigneeId !== undefined && assigneeId !== null && typeof assigneeId !== "string") {
+    if (
+      assigneeId !== undefined &&
+      assigneeId !== null &&
+      typeof assigneeId !== "string"
+    ) {
       sendError(res, 400, "assigneeId must be a user ID");
       return;
     }
@@ -732,11 +850,12 @@ teamsRouter.post("/:teamId/tasks", async (req, res, next) => {
       sendError(res, 400, "attachmentKey must belong to this team's files");
       return;
     }
-    if (requestedPosition !== undefined && (
-      typeof requestedPosition !== "number" ||
-      !Number.isInteger(requestedPosition) ||
-      requestedPosition < 0
-    )) {
+    if (
+      requestedPosition !== undefined &&
+      (typeof requestedPosition !== "number" ||
+        !Number.isInteger(requestedPosition) ||
+        requestedPosition < 0)
+    ) {
       sendError(res, 400, "position must be a non-negative integer");
       return;
     }
@@ -744,19 +863,27 @@ teamsRouter.post("/:teamId/tasks", async (req, res, next) => {
     const result = await prisma.$transaction(async (transaction) => {
       const column = await transaction.boardColumn.findFirst({
         where: { id: columnId, teamId },
-        select: { id: true }
+        select: { id: true },
       });
       if (!column) {
-        return { kind: "error" as const, error: "Board column not found", status: 404 };
+        return {
+          kind: "error" as const,
+          error: "Board column not found",
+          status: 404,
+        };
       }
 
       if (typeof assigneeId === "string") {
         const membership = await transaction.teamMember.findUnique({
           where: { userId_teamId: { userId: assigneeId, teamId } },
-          select: { userId: true }
+          select: { userId: true },
         });
         if (!membership) {
-          return { kind: "error" as const, error: "Assignee must be a member of this team", status: 400 };
+          return {
+            kind: "error" as const,
+            error: "Assignee must be a member of this team",
+            status: 400,
+          };
         }
       }
 
@@ -764,7 +891,7 @@ teamsRouter.post("/:teamId/tasks", async (req, res, next) => {
       if (requestedPosition === undefined) {
         const currentPosition = await transaction.task.aggregate({
           where: { columnId },
-          _max: { position: true }
+          _max: { position: true },
         });
         position = (currentPosition._max.position ?? -1) + 1;
       } else {
@@ -779,9 +906,9 @@ teamsRouter.post("/:teamId/tasks", async (req, res, next) => {
           description: description ?? undefined,
           position,
           assigneeId: assigneeId ?? undefined,
-          attachmentKey: attachmentKey ?? undefined
+          attachmentKey: attachmentKey ?? undefined,
         },
-        include: { assignee: { select: { id: true, name: true } } }
+        include: { assignee: { select: { id: true, name: true } } },
       });
       return { kind: "success" as const, task };
     });
@@ -801,7 +928,9 @@ type ReorderColumnInput = {
   taskIds: string[];
 };
 
-function parseReorderColumns(value: unknown): { columns: ReorderColumnInput[] } | { error: string } {
+function parseReorderColumns(
+  value: unknown,
+): { columns: ReorderColumnInput[] } | { error: string } {
   if (!Array.isArray(value) || value.length === 0 || value.length > 50) {
     return { error: "columns must be a non-empty array of up to 50 columns" };
   }
@@ -811,7 +940,12 @@ function parseReorderColumns(value: unknown): { columns: ReorderColumnInput[] } 
   const parsed: ReorderColumnInput[] = [];
 
   for (const item of value) {
-    if (!isRecord(item) || typeof item.columnId !== "string" || !item.columnId.trim() || !Array.isArray(item.taskIds)) {
+    if (
+      !isRecord(item) ||
+      typeof item.columnId !== "string" ||
+      !item.columnId.trim() ||
+      !Array.isArray(item.taskIds)
+    ) {
       return { error: "Each column entry must include columnId and taskIds" };
     }
     const columnId = item.columnId.trim();
@@ -856,46 +990,59 @@ teamsRouter.patch("/:teamId/tasks/reorder", async (req, res, next) => {
     }
 
     const requestedColumns = parsed.columns;
-    const requestedColumnIds = requestedColumns.map((column) => column.columnId);
-    const requestedTaskIds = requestedColumns.flatMap((column) => column.taskIds);
+    const requestedColumnIds = requestedColumns.map(
+      (column) => column.columnId,
+    );
+    const requestedTaskIds = requestedColumns.flatMap(
+      (column) => column.taskIds,
+    );
     const requestedColumnIdSet = new Set(requestedColumnIds);
     const requestedTaskIdSet = new Set(requestedTaskIds);
 
     const result = await prisma.$transaction(async (transaction) => {
       const existingColumns = await transaction.boardColumn.findMany({
         where: { teamId, id: { in: requestedColumnIds } },
-        select: { id: true }
+        select: { id: true },
       });
       if (existingColumns.length !== requestedColumnIds.length) {
-        return { kind: "error" as const, status: 404, error: "Board column not found" };
+        return {
+          kind: "error" as const,
+          status: 404,
+          error: "Board column not found",
+        };
       }
 
-      const existingRequestedTasks = requestedTaskIds.length === 0
-        ? []
-        : await transaction.task.findMany({
-            where: { teamId, id: { in: requestedTaskIds } },
-            select: { id: true, columnId: true, position: true }
-          });
+      const existingRequestedTasks =
+        requestedTaskIds.length === 0
+          ? []
+          : await transaction.task.findMany({
+              where: { teamId, id: { in: requestedTaskIds } },
+              select: { id: true, columnId: true, position: true },
+            });
       if (existingRequestedTasks.length !== requestedTaskIds.length) {
         return {
           kind: "error" as const,
           status: 400,
-          error: "One or more task IDs are invalid or do not belong to this team"
+          error:
+            "One or more task IDs are invalid or do not belong to this team",
         };
       }
 
       const tasksInAffectedColumns = await transaction.task.findMany({
         where: { teamId, columnId: { in: requestedColumnIds } },
-        select: { id: true, columnId: true, position: true }
+        select: { id: true, columnId: true, position: true },
       });
 
-      const currentTaskById = new Map<string, { id: string; columnId: string; position: number }>();
+      const currentTaskById = new Map<
+        string,
+        { id: string; columnId: string; position: number }
+      >();
       for (const task of tasksInAffectedColumns) {
         currentTaskById.set(task.id, task);
       }
 
-      const allTasksBelongToAffectedColumns = existingRequestedTasks.every((task) =>
-        requestedColumnIdSet.has(task.columnId)
+      const allTasksBelongToAffectedColumns = existingRequestedTasks.every(
+        (task) => requestedColumnIdSet.has(task.columnId),
       );
       const allAffectedColumnTasksIncluded =
         tasksInAffectedColumns.length === requestedTaskIds.length &&
@@ -905,17 +1052,22 @@ teamsRouter.patch("/:teamId/tasks/reorder", async (req, res, next) => {
         return {
           kind: "error" as const,
           status: 409,
-          error: "Task board state is out of date or incomplete. Refresh the board and try again."
+          error:
+            "Task board state is out of date or incomplete. Refresh the board and try again.",
         };
       }
 
       for (const column of requestedColumns) {
         for (const [position, taskId] of column.taskIds.entries()) {
           const current = currentTaskById.get(taskId);
-          if (!current || current.columnId !== column.columnId || current.position !== position) {
+          if (
+            !current ||
+            current.columnId !== column.columnId ||
+            current.position !== position
+          ) {
             await transaction.task.update({
               where: { id: taskId },
-              data: { columnId: column.columnId, position }
+              data: { columnId: column.columnId, position },
             });
           }
         }
@@ -927,9 +1079,9 @@ teamsRouter.patch("/:teamId/tasks/reorder", async (req, res, next) => {
         include: {
           tasks: {
             orderBy: { position: "asc" },
-            include: { assignee: { select: { id: true, name: true } } }
-          }
-        }
+            include: { assignee: { select: { id: true, name: true } } },
+          },
+        },
       });
 
       return { kind: "success" as const, columns: updatedColumns };
@@ -958,7 +1110,11 @@ teamsRouter.patch("/:teamId/tasks/:taskId/move", async (req, res, next) => {
       sendError(res, 400, "taskId and columnId are required");
       return;
     }
-    if (typeof position !== "number" || !Number.isInteger(position) || position < 0) {
+    if (
+      typeof position !== "number" ||
+      !Number.isInteger(position) ||
+      position < 0
+    ) {
       sendError(res, 400, "position must be a non-negative integer");
       return;
     }
@@ -966,24 +1122,28 @@ teamsRouter.patch("/:teamId/tasks/:taskId/move", async (req, res, next) => {
     const result = await prisma.$transaction(async (transaction) => {
       const task = await transaction.task.findFirst({
         where: { id: taskId, teamId },
-        select: { id: true }
+        select: { id: true },
       });
       if (!task) {
         return { kind: "error" as const, error: "Task not found", status: 404 };
       }
       const column = await transaction.boardColumn.findFirst({
         where: { id: columnId, teamId },
-        select: { id: true }
+        select: { id: true },
       });
       if (!column) {
-        return { kind: "error" as const, error: "Board column not found", status: 404 };
+        return {
+          kind: "error" as const,
+          error: "Board column not found",
+          status: 404,
+        };
       }
       return {
         kind: "success" as const,
         task: await transaction.task.update({
           where: { id: taskId },
-          data: { columnId, position }
-        })
+          data: { columnId, position },
+        }),
       };
     });
 
@@ -1005,7 +1165,9 @@ teamsRouter.delete("/:teamId/tasks/:taskId", async (req, res, next) => {
       sendError(res, 400, "Invalid task ID");
       return;
     }
-    const result = await prisma.task.deleteMany({ where: { id: taskId, teamId } });
+    const result = await prisma.task.deleteMany({
+      where: { id: taskId, teamId },
+    });
     if (result.count === 0) {
       sendError(res, 404, "Task not found");
       return;
@@ -1032,13 +1194,17 @@ teamsRouter.post("/:teamId/files/presign-upload", async (req, res, next) => {
     const normalizedType = normalizeAllowedAttachmentContentType(contentType);
     const sizeBytes = validateAttachmentSizeBytes(req.body.sizeBytes);
     const attachmentKey = `teams/${teamId}/${randomUUID()}-${fileName}`;
-    const uploadUrl = await createAttachmentUploadUrl(attachmentKey, normalizedType, sizeBytes);
+    const uploadUrl = await createAttachmentUploadUrl(
+      attachmentKey,
+      normalizedType,
+      sizeBytes,
+    );
     res.status(201).json({
       attachmentKey,
       uploadUrl,
       contentType: normalizedType,
       sizeBytes,
-      expiresInSeconds: attachmentExpirySeconds
+      expiresInSeconds: attachmentExpirySeconds,
     });
   } catch (error) {
     if (error instanceof ObjectStorageError) {
@@ -1058,7 +1224,11 @@ teamsRouter.get("/:teamId/files/presign-download", async (req, res, next) => {
       return;
     }
     const downloadUrl = await createAttachmentDownloadUrl(attachmentKey);
-    res.json({ attachmentKey, downloadUrl, expiresInSeconds: attachmentExpirySeconds });
+    res.json({
+      attachmentKey,
+      downloadUrl,
+      expiresInSeconds: attachmentExpirySeconds,
+    });
   } catch (error) {
     if (error instanceof ObjectStorageError) {
       res.status(error.status).json({ error: error.message, code: error.code });
@@ -1072,19 +1242,13 @@ teamsRouter.get("/:teamId/showcase", async (_req, res, next) => {
   try {
     const team = await prisma.team.findUnique({
       where: { id: getTeamId(res) },
-      select: {
-        id: true,
-        isPublishedToShowcase: true,
-        showcaseSummary: true,
-        showcaseTags: true,
-        demoUrl: true
-      }
+      select: showcaseSelect,
     });
     if (!team) {
       sendError(res, 404, "Team not found");
       return;
     }
-    res.json(team);
+    res.json(presentShowcase(team, res.locals.user as AuthUser));
   } catch (error) {
     next(error);
   }
@@ -1093,10 +1257,10 @@ teamsRouter.get("/:teamId/showcase", async (_req, res, next) => {
 teamsRouter.patch("/:teamId/showcase", async (req, res, next) => {
   try {
     const teamId = getTeamId(res);
-    const user = res.locals.user as { id: string; role: "ADMIN" | "FACULTY" | "INSTRUCTOR" | "STUDENT" };
+    const user = res.locals.user as AuthUser;
     const body = req.body;
-    if (!isRecord(body) || typeof body.isPublishedToShowcase !== "boolean") {
-      sendError(res, 400, "isPublishedToShowcase must be a boolean");
+    if (!isRecord(body) || !["save", "approve", "withdraw"].includes(String(body.action))) {
+      sendError(res, 400, "Choose save, approve, or withdraw");
       return;
     }
     const summary = body.showcaseSummary;
@@ -1106,18 +1270,33 @@ teamsRouter.patch("/:teamId/showcase", async (req, res, next) => {
     if (summary !== undefined) {
       if (summary === null) {
         normalizedSummary = null;
-      } else if (typeof summary !== "string" || summary.length > SHOWCASE_SUMMARY_MAX_LENGTH) {
-        sendError(res, 400, `showcaseSummary must be at most ${SHOWCASE_SUMMARY_MAX_LENGTH} characters`);
+      } else if (
+        typeof summary !== "string" ||
+        summary.length > SHOWCASE_SUMMARY_MAX_LENGTH
+      ) {
+        sendError(
+          res,
+          400,
+          `showcaseSummary must be at most ${SHOWCASE_SUMMARY_MAX_LENGTH} characters`,
+        );
         return;
       } else {
         normalizedSummary = summary.trim() || null;
       }
     }
-    if (tags !== undefined &&
+    if (
+      tags !== undefined &&
       (!Array.isArray(tags) ||
         tags.length > 15 ||
-        tags.some((tag) => typeof tag !== "string" || !tag.trim() || tag.length > 40))) {
-      sendError(res, 400, "showcaseTags must contain at most 15 tags of 40 characters or fewer");
+        tags.some(
+          (tag) => typeof tag !== "string" || !tag.trim() || tag.length > 40,
+        ))
+    ) {
+      sendError(
+        res,
+        400,
+        "showcaseTags must contain at most 15 tags of 40 characters or fewer",
+      );
       return;
     }
     if (demoUrl !== undefined && demoUrl !== null) {
@@ -1132,47 +1311,61 @@ teamsRouter.patch("/:teamId/showcase", async (req, res, next) => {
         sendError(res, 400, "demoUrl must be a valid HTTP(S) URL");
         return;
       }
-      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password) {
         sendError(res, 400, "demoUrl must be a valid HTTP(S) URL");
         return;
       }
     }
 
-    const team = await prisma.team.findUnique({
-      where: { id: teamId },
-      select: {
-        course: { select: { ownerId: true } },
-        members: { where: { userId: user.id }, select: { userId: true } }
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Team" WHERE id = ${teamId} FOR NO KEY UPDATE`;
+      const team = await tx.team.findUnique({ where: { id: teamId }, select: showcaseSelect });
+      if (!team) return { status: 404, error: "Team not found" };
+      const current = presentShowcase(team, user);
+      if (body.revision !== current.revision) {
+        return { status: 409, error: "The showcase changed. Reload settings and review the draft." };
       }
-    });
-    if (!team) {
-      sendError(res, 404, "Team not found");
-      return;
-    }
-    const isInstructor = user.role === "ADMIN" ||
-      user.role === "FACULTY" ||
-      user.role === "INSTRUCTOR";
-    if (!isInstructor && team.members.length === 0) {
-      sendError(res, 403, "Only a team member or instructor can edit showcase settings");
-      return;
-    }
-    const updated = await prisma.team.update({
-      where: { id: teamId },
-      data: {
-        isPublishedToShowcase: body.isPublishedToShowcase,
-        ...(normalizedSummary !== undefined ? { showcaseSummary: normalizedSummary } : {}),
-        ...(tags !== undefined ? { showcaseTags: tags as string[] } : {}),
-        ...(demoUrl !== undefined ? { demoUrl: demoUrl as string | null } : {})
-      },
-      select: {
-        id: true,
-        isPublishedToShowcase: true,
-        showcaseSummary: true,
-        showcaseTags: true,
-        demoUrl: true
+      let data: Prisma.TeamUpdateInput;
+      if (body.action === "save") {
+        data = {
+          showcaseSummary: normalizedSummary,
+          showcaseTags: tags === undefined ? undefined : (tags as string[]).map((tag) => tag.trim()),
+          demoUrl: demoUrl as string | null | undefined,
+        };
+      } else {
+        if (!current.canEndorse && !current.canApprove) {
+          return { status: 403, error: "Only the team lead or course faculty may approve the showcase" };
+        }
+        const approving = body.action === "approve";
+        if (approving && containsShowcaseSecret(showcaseContent(team))) {
+          return { status: 422, error: "The README or showcase metadata appears to contain a secret. Remove it before approving." };
+        }
+        let faculty = current.canEndorse ? (approving ? user.id : null) : team.showcaseEndorsedById;
+        let lead = current.canApprove ? (approving ? user.id : null) : team.showcaseApprovedById;
+        if (lead !== team.members[0]?.userId) lead = null;
+        if (faculty && lead) {
+          const instructor = await tx.user.findFirst({ where: {
+            id: faculty,
+            OR: [
+              { role: "ADMIN" },
+              { role: { in: ["FACULTY", "INSTRUCTOR"] }, OR: [
+                { courses: { some: { id: team.courseId } } },
+                { memberships: { some: { courseId: team.courseId } } },
+              ] },
+            ],
+          }, select: { id: true } });
+          if (!instructor) faculty = null;
+        }
+        data = {
+          showcaseEndorsedById: faculty,
+          showcaseApprovedById: lead,
+          isPublishedToShowcase: Boolean(faculty && lead && faculty !== lead),
+        };
       }
+      const updated = await tx.team.update({ where: { id: teamId }, data, select: showcaseSelect });
+      return { status: 200, body: presentShowcase(updated, user) };
     });
-    res.json(updated);
+    res.status(result.status).json(result.body ?? { error: result.error });
   } catch (error) {
     next(error);
   }

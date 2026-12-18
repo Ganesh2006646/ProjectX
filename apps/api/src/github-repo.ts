@@ -11,7 +11,7 @@ export class GitHubRepoError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: GitHubRepoErrorCode,
-    message: string
+    message: string,
   ) {
     super(message);
     this.name = "GitHubRepoError";
@@ -54,13 +54,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function parseAndNormalizeGitHubRepoUrl(rawInput: string): ParsedGitHubRepo {
+export function parseAndNormalizeGitHubRepoUrl(
+  rawInput: string,
+): ParsedGitHubRepo {
   const trimmed = rawInput.trim();
   if (!trimmed || trimmed.length > 500) {
     throw new GitHubRepoError(
       400,
       "INVALID_URL",
-      "Enter a valid GitHub repository URL such as https://github.com/owner/repo"
+      "Enter a valid GitHub repository URL such as https://github.com/owner/repo",
     );
   }
 
@@ -71,7 +73,7 @@ export function parseAndNormalizeGitHubRepoUrl(rawInput: string): ParsedGitHubRe
     throw new GitHubRepoError(
       400,
       "INVALID_URL",
-      "Enter a valid GitHub repository URL such as https://github.com/owner/repo"
+      "Enter a valid GitHub repository URL such as https://github.com/owner/repo",
     );
   }
 
@@ -87,7 +89,7 @@ export function parseAndNormalizeGitHubRepoUrl(rawInput: string): ParsedGitHubRe
     throw new GitHubRepoError(
       400,
       "INVALID_URL",
-      "Only https://github.com/<owner>/<repo> repository URLs are supported"
+      "Only https://github.com/<owner>/<repo> repository URLs are supported",
     );
   }
 
@@ -96,7 +98,7 @@ export function parseAndNormalizeGitHubRepoUrl(rawInput: string): ParsedGitHubRe
     throw new GitHubRepoError(
       400,
       "INVALID_URL",
-      "Repository URL must point to https://github.com/<owner>/<repo>"
+      "Repository URL must point to https://github.com/<owner>/<repo>",
     );
   }
 
@@ -106,7 +108,11 @@ export function parseAndNormalizeGitHubRepoUrl(rawInput: string): ParsedGitHubRe
     owner = decodeURIComponent(segments[0]);
     repo = decodeURIComponent(segments[1]).replace(/\.git$/i, "");
   } catch {
-    throw new GitHubRepoError(400, "INVALID_URL", "Repository URL contains invalid encoding");
+    throw new GitHubRepoError(
+      400,
+      "INVALID_URL",
+      "Repository URL contains invalid encoding",
+    );
   }
 
   if (
@@ -118,28 +124,33 @@ export function parseAndNormalizeGitHubRepoUrl(rawInput: string): ParsedGitHubRe
     throw new GitHubRepoError(
       400,
       "INVALID_URL",
-      "Repository owner or name contains unsupported characters"
+      "Repository owner or name contains unsupported characters",
     );
   }
 
   return {
     owner,
     repo,
-    normalizedUrl: `https://github.com/${owner}/${repo}`
+    normalizedUrl: `https://github.com/${owner}/${repo}`,
   };
 }
 
 export function hasRequiredRepoPermission(
   role: Role,
-  permissions: GitHubRepoPayload["permissions"]
+  permissions: GitHubRepoPayload["permissions"],
 ): boolean {
   if (!isRecord(permissions)) {
     return false;
   }
   const hasRead = Boolean(
-    permissions.pull || permissions.push || permissions.maintain || permissions.admin
+    permissions.pull ||
+    permissions.push ||
+    permissions.maintain ||
+    permissions.admin,
   );
-  const hasWrite = Boolean(permissions.push || permissions.maintain || permissions.admin);
+  const hasWrite = Boolean(
+    permissions.push || permissions.maintain || permissions.admin,
+  );
   return role === "STUDENT" ? hasWrite : hasRead;
 }
 
@@ -167,17 +178,17 @@ export async function verifyGitHubRepositoryAccess(options: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "ProjectX-Repo-Link"
+        "User-Agent": "ProjectX-Repo-Link",
       },
-      signal: AbortSignal.timeout(15000)
-    }
+      signal: AbortSignal.timeout(15000),
+    },
   );
 
   if (response.status === 401) {
     throw new GitHubRepoError(
       401,
       "GITHUB_REAUTH_REQUIRED",
-      "Your GitHub authorization expired or was revoked. Please sign in with GitHub again."
+      "Your GitHub authorization expired or was revoked. Please sign in with GitHub again.",
     );
   }
 
@@ -187,13 +198,13 @@ export async function verifyGitHubRepositoryAccess(options: {
       throw new GitHubRepoError(
         403,
         "GITHUB_REAUTH_REQUIRED",
-        "Please reauthorize with GitHub to grant repository access permissions."
+        "Please reauthorize with GitHub to grant repository access permissions.",
       );
     }
     throw new GitHubRepoError(
       403,
       "INSUFFICIENT_GITHUB_PERMISSIONS",
-      "GitHub denied access to this repository for your account."
+      "GitHub denied access to this repository for your account.",
     );
   }
 
@@ -202,13 +213,13 @@ export async function verifyGitHubRepositoryAccess(options: {
       throw new GitHubRepoError(
         403,
         "GITHUB_REAUTH_REQUIRED",
-        "Repository not accessible with your current GitHub permissions. Reauthorize with GitHub to access private repositories."
+        "Repository not accessible with your current GitHub permissions. Reauthorize with GitHub to access private repositories.",
       );
     }
     throw new GitHubRepoError(
       404,
       "REPO_NOT_FOUND",
-      "GitHub repository was not found, or your GitHub account does not have access to it."
+      "GitHub repository was not found, or your GitHub account does not have access to it.",
     );
   }
 
@@ -216,7 +227,7 @@ export async function verifyGitHubRepositoryAccess(options: {
     throw new GitHubRepoError(
       502,
       "GITHUB_UPSTREAM_ERROR",
-      "Unable to verify the repository with GitHub right now."
+      "Unable to verify the repository with GitHub right now.",
     );
   }
 
@@ -224,16 +235,16 @@ export async function verifyGitHubRepositoryAccess(options: {
     throw new GitHubRepoError(
       403,
       "GITHUB_REAUTH_REQUIRED",
-      "Your GitHub session is missing repository verification permissions. Please reconnect with GitHub."
+      "Your GitHub session is missing repository verification permissions. Please reconnect with GitHub.",
     );
   }
 
-  const payload = await response.json() as GitHubRepoPayload;
+  const payload = (await response.json()) as GitHubRepoPayload;
   if (!isRecord(payload) || typeof payload.html_url !== "string") {
     throw new GitHubRepoError(
       502,
       "GITHUB_UPSTREAM_ERROR",
-      "GitHub returned an unexpected repository response."
+      "GitHub returned an unexpected repository response.",
     );
   }
 
@@ -243,21 +254,22 @@ export async function verifyGitHubRepositoryAccess(options: {
       "INSUFFICIENT_GITHUB_PERMISSIONS",
       userRole === "STUDENT"
         ? "You need write, maintain, or admin permission on this GitHub repository to link it."
-        : "Your GitHub account needs at least read (pull) access to verify and link this repository."
+        : "Your GitHub account needs at least read (pull) access to verify and link this repository.",
     );
   }
 
   const canonicalParsed = parseAndNormalizeGitHubRepoUrl(payload.html_url);
-  const defaultBranch = typeof payload.default_branch === "string" && payload.default_branch.trim()
-    ? payload.default_branch.trim()
-    : "main";
+  const defaultBranch =
+    typeof payload.default_branch === "string" && payload.default_branch.trim()
+      ? payload.default_branch.trim()
+      : "main";
 
   return {
     canonicalUrl: canonicalParsed.normalizedUrl,
     owner: canonicalParsed.owner,
     repo: canonicalParsed.repo,
     defaultBranch,
-    isPrivate: Boolean(payload.private)
+    isPrivate: Boolean(payload.private),
   };
 }
 
@@ -274,10 +286,10 @@ export async function fetchGitHubRepositoryReadme(options: {
         Authorization: `Bearer ${accessToken}`,
         Accept: "application/vnd.github.raw+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "ProjectX-Repo-Link"
+        "User-Agent": "ProjectX-Repo-Link",
       },
-      signal: AbortSignal.timeout(15000)
-    }
+      signal: AbortSignal.timeout(15000),
+    },
   );
 
   if (response.status === 404) {
@@ -287,7 +299,7 @@ export async function fetchGitHubRepositoryReadme(options: {
     throw new GitHubRepoError(
       502,
       "GITHUB_UPSTREAM_ERROR",
-      `Unable to sync README from GitHub (status ${response.status}).`
+      `Unable to sync README from GitHub (status ${response.status}).`,
     );
   }
 
@@ -296,7 +308,7 @@ export async function fetchGitHubRepositoryReadme(options: {
     throw new GitHubRepoError(
       400,
       "INVALID_URL",
-      "Repository README exceeds the 1 MiB sync limit."
+      "Repository README exceeds the 1 MiB sync limit.",
     );
   }
   return content;

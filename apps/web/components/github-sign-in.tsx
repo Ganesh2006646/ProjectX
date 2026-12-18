@@ -4,13 +4,13 @@ import { useState } from "react";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
-export function GitHubSignIn({ className = "" }: { className?: string }) {
+export function GitHubSignIn({ className = "", returnTo }: { className?: string; returnTo?: string }) {
   const [connecting, setConnecting] = useState(false);
 
   return (
     <a
       className={`githubButton ${className}`.trim()}
-      href={`${apiUrl}/auth/github`}
+      href={`${apiUrl}/auth/github${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`}
       aria-busy={connecting}
       onClick={() => setConnecting(true)}
     >

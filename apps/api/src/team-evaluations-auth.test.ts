@@ -11,13 +11,14 @@ const mocks = vi.hoisted(() => {
     GITHUB_CLIENT_ID: "test-client",
     GITHUB_CLIENT_SECRET: "test-secret",
     GITHUB_WEBHOOK_SECRET: "test-webhook-secret",
-    GITHUB_TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    GITHUB_TOKEN_ENCRYPTION_KEY:
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   });
   return {
     userFindUnique: vi.fn(),
     teamFindUnique: vi.fn(),
     rubricFindMany: vi.fn(),
-    rubricEvaluationFindMany: vi.fn()
+    rubricEvaluationFindMany: vi.fn(),
   };
 });
 
@@ -26,8 +27,8 @@ vi.mock("./db", () => ({
     user: { findUnique: mocks.userFindUnique },
     team: { findUnique: mocks.teamFindUnique },
     rubricCriterion: { findMany: mocks.rubricFindMany, createMany: vi.fn() },
-    rubricEvaluation: { findMany: mocks.rubricEvaluationFindMany }
-  }
+    rubricEvaluation: { findMany: mocks.rubricEvaluationFindMany },
+  },
 }));
 
 vi.mock("./analyzer-client", () => ({ analyzerPost: vi.fn() }));
@@ -42,7 +43,7 @@ app.use("/teams", teamEvaluationRouter);
 function sessionCookie(userId: string) {
   const token = jwt.sign({}, process.env.JWT_SECRET as string, {
     subject: userId,
-    expiresIn: "1h"
+    expiresIn: "1h",
   });
   return `session=${token}`;
 }
@@ -57,8 +58,8 @@ beforeEach(() => {
       description: "Working code",
       maxPoints: 10,
       weight: 1,
-      order: 0
-    }
+      order: 0,
+    },
   ]);
   mocks.rubricEvaluationFindMany.mockResolvedValue([]);
 });
@@ -70,11 +71,15 @@ describe("GET /teams/:teamId/evaluations authorization guards", () => {
   });
 
   it("prevents faculty from another course from accessing another course team's evaluations", async () => {
-    mocks.userFindUnique.mockResolvedValue({ id: "other-faculty", role: "FACULTY" });
+    mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
+      id: "other-faculty",
+      role: "FACULTY",
+    });
     mocks.teamFindUnique.mockResolvedValue({
       id: "team-1",
       course: { ownerId: "owner-faculty", memberships: [] },
-      members: []
+      members: [],
     });
 
     const response = await request(app)
@@ -86,28 +91,40 @@ describe("GET /teams/:teamId/evaluations authorization guards", () => {
   });
 
   it("prevents faculty from another course from saving evaluations on a foreign team", async () => {
-    mocks.userFindUnique.mockResolvedValue({ id: "other-faculty", role: "FACULTY" });
+    mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
+      id: "other-faculty",
+      role: "FACULTY",
+    });
     mocks.teamFindUnique.mockResolvedValue({
       id: "team-1",
       course: { ownerId: "owner-faculty", memberships: [] },
-      members: []
+      members: [],
     });
 
     const response = await request(app)
       .put("/teams/team-1/evaluations")
       .set("Cookie", sessionCookie("other-faculty"))
-      .send({ studentId: null, scores: { "criterion-1": 9 }, feedback: "Unauthorized" });
+      .send({
+        studentId: null,
+        scores: { "criterion-1": 9 },
+        feedback: "Unauthorized",
+      });
 
     expect(response.status).toBe(403);
   });
 
   it("allows the owning faculty member to retrieve saved evaluations", async () => {
-    mocks.userFindUnique.mockResolvedValue({ id: "owner-faculty", role: "FACULTY" });
+    mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
+      id: "owner-faculty",
+      role: "FACULTY",
+    });
     mocks.teamFindUnique
       .mockResolvedValueOnce({
         id: "team-1",
         course: { ownerId: "owner-faculty", memberships: [] },
-        members: []
+        members: [],
       })
       .mockResolvedValueOnce({ id: "team-1", courseId: "course-1" });
 

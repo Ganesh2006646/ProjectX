@@ -16,6 +16,8 @@ describe("GitHub webhook signatures", () => {
 
     expect(verifyGitHubSignature(body, undefined, "secret")).toBe(false);
     expect(verifyGitHubSignature(body, "sha256=bad", "secret")).toBe(false);
-    expect(verifyGitHubSignature(body, `sha256=${"0".repeat(64)}`, "secret")).toBe(false);
+    expect(
+      verifyGitHubSignature(body, `sha256=${"0".repeat(64)}`, "secret"),
+    ).toBe(false);
   });
 });

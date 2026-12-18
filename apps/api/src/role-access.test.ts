@@ -20,18 +20,24 @@ type CourseAccessState =
   | { status: "ready"; access: CourseRoleAccess };
 
 function loadFrontendCourseAccessHelpers() {
-  const filePath = path.resolve(process.cwd(), "..", "web", "lib", "course-access.ts");
+  const filePath = path.resolve(
+    process.cwd(),
+    "..",
+    "web",
+    "lib",
+    "course-access.ts",
+  );
   const source = fs.readFileSync(filePath, "utf8");
   const transpiled = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022
-    }
+      target: ts.ScriptTarget.ES2022,
+    },
   });
   const moduleShim: { exports: Record<string, unknown> } = { exports: {} };
   vm.runInNewContext(transpiled.outputText, {
     exports: moduleShim.exports,
-    module: moduleShim
+    module: moduleShim,
   });
   return moduleShim.exports as {
     canShowEvaluationLink: (state: CourseAccessState) => boolean;
@@ -40,8 +46,11 @@ function loadFrontendCourseAccessHelpers() {
   };
 }
 
-const { canShowEvaluationLink, canShowSimilarityPanel, normalizeCourseRoleAccess } =
-  loadFrontendCourseAccessHelpers();
+const {
+  canShowEvaluationLink,
+  canShowSimilarityPanel,
+  normalizeCourseRoleAccess,
+} = loadFrontendCourseAccessHelpers();
 
 const mocks = vi.hoisted(() => {
   Object.assign(process.env, {
@@ -50,7 +59,8 @@ const mocks = vi.hoisted(() => {
     GITHUB_CLIENT_ID: "test-client",
     GITHUB_CLIENT_SECRET: "test-secret",
     GITHUB_WEBHOOK_SECRET: "test-webhook-secret",
-    GITHUB_TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    GITHUB_TOKEN_ENCRYPTION_KEY:
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   });
   return {
     courseFindUnique: vi.fn(),
@@ -60,39 +70,55 @@ const mocks = vi.hoisted(() => {
     teamMemberFindMany: vi.fn(),
     similarityReportFindMany: vi.fn(),
     similarityRun: vi.fn(),
-    rubricFindMany: vi.fn()
+    rubricFindMany: vi.fn(),
   };
 });
 
 vi.mock("./db", () => ({
   prisma: {
-    course: { findUnique: mocks.courseFindUnique, findMany: mocks.courseFindMany },
+    course: {
+      findUnique: mocks.courseFindUnique,
+      findMany: mocks.courseFindMany,
+    },
     contributionEvent: { findMany: mocks.contributionFindMany },
     team: { findMany: mocks.teamFindMany },
     teamMember: { findMany: mocks.teamMemberFindMany },
     similarityReport: { findMany: mocks.similarityReportFindMany },
-    rubricCriterion: { findMany: mocks.rubricFindMany, createMany: vi.fn() }
-  }
+    rubricCriterion: { findMany: mocks.rubricFindMany, createMany: vi.fn() },
+  },
 }));
 
 vi.mock("./auth", () => ({
-  requireAuth: (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  requireAuth: (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
     res.locals.user = {
       id: req.header("x-user-id") ?? "user-1",
-      role: req.header("x-role") ?? "STUDENT"
+      role: req.header("x-role") ?? "STUDENT",
     };
     next();
   },
-  requireRole: (...roles: string[]) =>
-    (_req: express.Request, res: express.Response, next: express.NextFunction) => {
+  requireRole:
+    (...roles: string[]) =>
+    (
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
       if (roles.includes(res.locals.user?.role)) next();
       else res.status(403).json({ error: "Insufficient permissions" });
-    }
+    },
 }));
 
-vi.mock("./similarity", () => ({ runCourseSimilarity: mocks.similarityRun }));
+vi.mock("./similarity-queue", () => ({ enqueueSimilarityRun: mocks.similarityRun, getSimilarityRun: vi.fn() }));
 vi.mock("./similarity-rate-limit", () => ({
-  similarityRunLimiter: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next()
+  similarityRunLimiter: (
+    _req: express.Request,
+    _res: express.Response,
+    next: express.NextFunction,
+  ) => next(),
 }));
 vi.mock("./analyzer-client", () => ({ analyzerPost: vi.fn() }));
 
@@ -139,10 +165,10 @@ const coursesDb: Record<string, CourseMockRecord> = {
           role: "STUDENT",
           githubId: "101",
           githubUsername: "student-one",
-          avatarUrl: null
-        }
-      }
-    ]
+          avatarUrl: null,
+        },
+      },
+    ],
   },
   "course-enrolled-faculty": {
     id: "course-enrolled-faculty",
@@ -159,8 +185,8 @@ const coursesDb: Record<string, CourseMockRecord> = {
           role: "INSTRUCTOR",
           githubId: "202",
           githubUsername: "prof-multi",
-          avatarUrl: null
-        }
+          avatarUrl: null,
+        },
       },
       {
         userId: "student-2",
@@ -170,10 +196,10 @@ const coursesDb: Record<string, CourseMockRecord> = {
           role: "STUDENT",
           githubId: "102",
           githubUsername: "student-two",
-          avatarUrl: null
-        }
-      }
-    ]
+          avatarUrl: null,
+        },
+      },
+    ],
   },
   "course-unrelated": {
     id: "course-unrelated",
@@ -181,14 +207,15 @@ const coursesDb: Record<string, CourseMockRecord> = {
     ownerId: "foreign-owner",
     joinCode: "FOR789",
     createdAt: new Date("2026-12-03T00:00:00Z"),
-    memberships: []
-  }
+    memberships: [],
+  },
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.courseFindUnique.mockImplementation(async ({ where }: { where: { id?: string } }) =>
-    where.id ? (coursesDb[where.id] ?? null) : null
+  mocks.courseFindUnique.mockImplementation(
+    async ({ where }: { where: { id?: string } }) =>
+      where.id ? (coursesDb[where.id] ?? null) : null,
   );
   mocks.teamMemberFindMany.mockResolvedValue([]);
   mocks.similarityReportFindMany.mockResolvedValue([]);
@@ -202,8 +229,8 @@ beforeEach(() => {
       description: "Core code",
       maxPoints: 10,
       weight: 1,
-      order: 0
-    }
+      order: 0,
+    },
   ]);
 });
 
@@ -219,7 +246,7 @@ describe("BUG-14 role-based access and UI gating", () => {
       courseRole: "STUDENT",
       canEvaluate: false,
       canViewSimilarity: false,
-      canManageTeams: false
+      canManageTeams: false,
     });
 
     const facultyOwnerView = await request(app)
@@ -231,7 +258,7 @@ describe("BUG-14 role-based access and UI gating", () => {
       currentUserRole: "FACULTY",
       courseRole: "FACULTY",
       canEvaluate: true,
-      canViewSimilarity: true
+      canViewSimilarity: true,
     });
 
     const enrolledInstructorView = await request(app)
@@ -243,7 +270,7 @@ describe("BUG-14 role-based access and UI gating", () => {
       currentUserRole: "INSTRUCTOR",
       courseRole: "INSTRUCTOR",
       canEvaluate: true,
-      canViewSimilarity: true
+      canViewSimilarity: true,
     });
 
     const adminView = await request(app)
@@ -255,7 +282,7 @@ describe("BUG-14 role-based access and UI gating", () => {
       currentUserRole: "ADMIN",
       courseRole: "ADMIN",
       canEvaluate: true,
-      canViewSimilarity: true
+      canViewSimilarity: true,
     });
 
     const unrelatedFacultyView = await request(app)
@@ -291,9 +318,14 @@ describe("BUG-14 role-based access and UI gating", () => {
     for (const [userId, role] of [
       ["user-multi", "FACULTY"],
       ["user-multi", "INSTRUCTOR"],
-      ["admin-1", "ADMIN"]
+      ["admin-1", "ADMIN"],
     ] as const) {
-      const courseId = role === "FACULTY" ? "course-owned" : role === "INSTRUCTOR" ? "course-enrolled-faculty" : "course-unrelated";
+      const courseId =
+        role === "FACULTY"
+          ? "course-owned"
+          : role === "INSTRUCTOR"
+            ? "course-enrolled-faculty"
+            : "course-unrelated";
       const simGet = await request(app)
         .get(`/courses/${courseId}/global/similarity`)
         .set("x-user-id", userId)
@@ -304,7 +336,7 @@ describe("BUG-14 role-based access and UI gating", () => {
         .post(`/courses/${courseId}/global/similarity/run`)
         .set("x-user-id", userId)
         .set("x-role", role);
-      expect(simRun.status).toBe(200);
+      expect(simRun.status).toBe(202);
     }
   });
 
@@ -313,7 +345,10 @@ describe("BUG-14 role-based access and UI gating", () => {
     expect(canShowEvaluationLink(loadingState)).toBe(false);
     expect(canShowSimilarityPanel(loadingState)).toBe(false);
 
-    const errorState: CourseAccessState = { status: "error", error: "Unavailable" };
+    const errorState: CourseAccessState = {
+      status: "error",
+      error: "Unavailable",
+    };
     expect(canShowEvaluationLink(errorState)).toBe(false);
     expect(canShowSimilarityPanel(errorState)).toBe(false);
 
@@ -326,30 +361,42 @@ describe("BUG-14 role-based access and UI gating", () => {
       currentUserRole: "STUDENT",
       courseRole: "STUDENT",
       canEvaluate: true,
-      canViewSimilarity: true
+      canViewSimilarity: true,
     });
     expect(studentRole.canEvaluate).toBe(false);
     expect(studentRole.canViewSimilarity).toBe(false);
-    expect(canShowEvaluationLink({ status: "ready", access: studentRole })).toBe(false);
-    expect(canShowSimilarityPanel({ status: "ready", access: studentRole })).toBe(false);
+    expect(
+      canShowEvaluationLink({ status: "ready", access: studentRole }),
+    ).toBe(false);
+    expect(
+      canShowSimilarityPanel({ status: "ready", access: studentRole }),
+    ).toBe(false);
 
     const facultyAccess = normalizeCourseRoleAccess({
       currentUserRole: "FACULTY",
       courseRole: "FACULTY",
       canEvaluate: true,
-      canViewSimilarity: true
+      canViewSimilarity: true,
     });
-    expect(canShowEvaluationLink({ status: "ready", access: facultyAccess })).toBe(true);
-    expect(canShowSimilarityPanel({ status: "ready", access: facultyAccess })).toBe(true);
+    expect(
+      canShowEvaluationLink({ status: "ready", access: facultyAccess }),
+    ).toBe(true);
+    expect(
+      canShowSimilarityPanel({ status: "ready", access: facultyAccess }),
+    ).toBe(true);
 
     const adminAccess = normalizeCourseRoleAccess({
       currentUserRole: "ADMIN",
       courseRole: "ADMIN",
       canEvaluate: true,
-      canViewSimilarity: true
+      canViewSimilarity: true,
     });
-    expect(canShowEvaluationLink({ status: "ready", access: adminAccess })).toBe(true);
-    expect(canShowSimilarityPanel({ status: "ready", access: adminAccess })).toBe(true);
+    expect(
+      canShowEvaluationLink({ status: "ready", access: adminAccess }),
+    ).toBe(true);
+    expect(
+      canShowSimilarityPanel({ status: "ready", access: adminAccess }),
+    ).toBe(true);
 
     // Simulating switching from a faculty course to a loading or student-scoped course resets visibility
     const switchedToLoading: CourseAccessState = loadingState;

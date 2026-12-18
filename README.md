@@ -47,7 +47,7 @@ Every year, millions of college students build capstone and course projects that
 AST-level contribution scoring using Tree-sitter (40+ languages). Automatically filters lockfiles, build outputs, binaries, and whitespace-only diffs. Transparent scoring formula with anomaly detection for last-minute dumps.
 
 ### 🧠 Similarity Auditing Engine
-Winnowing code-similarity fingerprinting + section-level README semantic similarity via sentence-transformers + pgvector. Detects plagiarism and idea duplication across teams in real time.
+Background jobs compare Winnowing source fingerprints and 384-dimensional README vectors in pgvector. Scores help faculty identify pairs for review.
 
 ### 🤖 AI Viva Co-Pilot
 Per-student, context-grounded viva question generation using Gemini Flash API. AI vaporware audit check to surface projects that look good but lack substance.
@@ -313,21 +313,46 @@ ProjectX monorepo: Next.js web app, Express/TypeScript API, FastAPI services, Po
 
 ### Local development
 
-1. Copy `.env.example` to `.env` and set a unique URL-safe `POSTGRES_PASSWORD` plus a matching local `DATABASE_URL`; configure `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, a random `JWT_SECRET` of at least 32 characters, `GITHUB_TOKEN_ENCRYPTION_KEY`, and a `GITHUB_WEBHOOK_SECRET`. Optionally set `GITHUB_README_TOKEN` with repository contents read access or R2 credentials for attachment URL signing.
+1. For a new checkout, copy `.env.example` to `.env`. Set a unique URL-safe `POSTGRES_PASSWORD` and use it in `DATABASE_URL`. Local Prisma commands use that URL when `DIRECT_URL` is empty. Set the GitHub credentials and secrets and use the same random `ANALYZER_API_KEY` for the API and analyzer. Set R2 credentials to enable file uploads.
 2. Start PostgreSQL 17 with pgvector and Redis, or run `docker compose up -d postgres redis`. Compose binds their development ports to localhost only and requires a strong, URL-safe `POSTGRES_PASSWORD`.
 3. Run `npm install`.
 4. Run `npm run db:generate --workspace @projectx/api` and `npx prisma migrate deploy --schema apps/api/prisma/schema.prisma`.
-5. Start the API and web app with `npm run dev`; run the analyzer separately from `apps/analyzer` with `uvicorn analyzer.main:app --reload --port 8000`, or use Docker Compose for the full stack.
+5. Start the API and web app with `npm run dev`. To run the analyzer outside Compose, export `DATABASE_URL` without the Prisma `schema` parameter and export `ANALYZER_API_KEY` in its process environment. From `apps/analyzer`, install `requirements.txt` and run `uvicorn analyzer.main:app --reload --port 8000`.
 
-Migrations are checked in under `apps/api/prisma/migrations`. Docker applies committed migrations with `prisma migrate deploy`.
+Migrations are checked in under `apps/api/prisma/migrations`. Apply migrations before starting the API.
 
 ### Docker Compose
 
-Copy `.env.example` to `.env`, set a unique URL-safe `POSTGRES_PASSWORD`, update `DATABASE_URL` to use the same password for local API development, and configure the GitHub OAuth and webhook values. Then run `docker compose up --build`. The web, API, PostgreSQL and Redis development ports bind to localhost; the analyzer is internal to the Compose network unless port `8000` is published.
+After configuring `.env`, run the following commands. The web, API, PostgreSQL, and Redis development ports bind to localhost. Compose reaches the analyzer on its internal network.
 
-This Compose setup is for local development, not production. Do not expose it directly to the internet; use a production deployment with managed secrets, private service networking, and explicit ingress controls.
+```sh
+docker compose up -d --wait postgres redis
+docker compose build
+docker compose run --rm --no-deps api npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+docker compose up -d
+```
 
 Changing `POSTGRES_PASSWORD` does not rotate credentials inside an already initialized PostgreSQL volume. If you have an existing volume created with the former development password, back up the database and coordinate a role-password rotation before changing the Compose value. Do not delete the volume to resolve an authentication error.
+
+### Deploy to Render Free
+
+1. Create a Neon database in a region near the Render services. Set the API `DATABASE_URL` to the pooled URL and `DIRECT_URL` to the direct URL, both with `sslmode=require`. Give the analyzer a standard Neon PostgreSQL URI with TLS and no Prisma-only query parameters. The migrations enable `vector`.
+2. Apply the release's migrations before deploying. Run `npx prisma migrate deploy --schema apps/api/prisma/schema.prisma` with those Neon variables, or configure `DATABASE_URL` and `DIRECT_URL` as secrets in the `render-free` GitHub environment and dispatch **Migrate Neon before Render release** on `main`. Render Free does not offer `preDeployCommand`. After the migration succeeds, deploy that same commit for the three services. Automatic deploys are disabled in the Blueprint.
+3. Apply `render.yaml` as a Render Blueprint. All three applications are free web services, and the API uses free Key Value over Render's private network. The API reaches the analyzer at its public HTTPS `ANALYZER_URL`. The Blueprint generates one shared `ANALYZER_API_KEY`, and the analyzer requires it on every endpoint except `GET /health`.
+4. Set the web service's `API_PROXY_TARGET` and `NEXT_PUBLIC_WEBHOOK_URL` to the public API origin. Set the API `WEB_ORIGIN` to the exact public web origin without a trailing slash. Register `<web-origin>/backend/auth/github/callback` with GitHub and use that callback in `GITHUB_CALLBACK_URL`. The web build uses `/backend` for same-origin browser requests. For direct cross-origin setups, set `NEXT_PUBLIC_API_URL` and `GITHUB_CALLBACK_URL` to the API origin and callback. The API uses `SameSite=None; Secure` by default for separate HTTPS origins.
+5. Configure the GitHub webhook at `<api-origin>/webhooks/github` using the API's `GITHUB_WEBHOOK_SECRET`. Select `application/json`, Pushes, Pull requests, and Issues. For R2, use a private bucket and allow `PUT` with `Content-Type` and `If-None-Match` from the web origin. Gemini credentials are optional for AI-assisted audit and viva generation.
+
+The free analyzer image uses deterministic token and token-pair hashing to produce normalized 384-dimensional README vectors. Local transformer embeddings are optional. Install `requirements-local-embeddings.txt` and export `ENABLE_LOCAL_EMBEDDINGS=true` on a machine with enough memory. The embedding cache includes the implementation version, and similarity runs refresh the vectors before comparing them.
+
+Free Key Value is ephemeral. A restart can discard queued jobs and polling history. Affected jobs can be submitted again after the run limiter resets. PostgreSQL stores completed results, release migrations, revoked sessions, and pending object deletions. Review the compute limits and spin-down behavior when choosing a plan. [Render Free limits](https://render.com/docs/free)
+
+The integrity migration requires each existing team member to be an enrolled student in the team's course. Resolve invalid records before migrating an existing database. Existing public projects become private until the earliest active team member and course faculty approve the current draft. Rubric criteria lock when the first grade is saved. Logout revokes all sessions issued at the user's current session version.
+
+### Automated checks
+
+Run `npm test` for API tests. To include PostgreSQL and Redis integration tests, set `PROJECTX_INTEGRATION_DATABASE_URL` and `PROJECTX_INTEGRATION_REDIS_URL` to disposable loopback services, migrate the database first, and set `REDIS_TEST_URL` to the test Redis URL for the standalone rate-limiter suite. The integration fixtures use a test database owner that can clean up temporary append-only webhook records.
+
+For browser smoke tests, build with `NEXT_PUBLIC_API_URL=/backend` and `API_PROXY_TARGET=http://localhost:14000`, run `npx playwright install chromium`, and run `npm run test:e2e` with the same test-service URLs. Playwright starts the production builds on ports 13000 and 14000. The Postman suite remains available via `npm run test:postman`.
 
 ### Foundation behavior
 
@@ -346,18 +371,19 @@ Changing `POSTGRES_PASSWORD` does not rotate credentials inside an already initi
 - The course workspace UI separates `/courses/:courseId/global` from `/courses/:courseId/teams/:teamId`, with Overview, Kanban Board, and read-only Activity Log tabs in the private workspace. Faculty-only Evaluation Console and Similarity UI controls are hidden from students and protected by API RBAC.
 - Team-scoped R2 presigning uses `POST /teams/:teamId/files/presign-upload` and `GET /teams/:teamId/files/presign-download?key=...`. Object keys are generated under `teams/<teamId>/`; download keys outside that prefix are rejected.
 - `createAttachmentUploadUrl` and `createAttachmentDownloadUrl` in `apps/api/src/storage.ts` create short-lived Cloudflare R2 presigned URLs when all four `R2_*` values are configured.
-- The legacy `services/python` health service remains separate; Sprint 3+ analysis runs in `apps/analyzer`.
 - The analyzer FastAPI service filters generated/binary/low-signal changes, parses supported source languages with tree-sitter, stores AST scores and anomaly flags on the original immutable contribution event, creates 384-dimensional README embeddings, compares repository source fingerprints with winnowing, and runs Vaporware Audit / Viva Question generation (`gemini-3.8-flash` or deterministic `mock-fallback`).
 - `GET /teams/:teamId/heatmap` and `GET /teams/:teamId/anomalies` are private-team scoped. `GET /courses/:courseId/global/similarity` and `POST /courses/:courseId/global/similarity/run` are restricted to faculty/instructors/admins.
 
 ### API endpoints
 
-- `GET /health`
+- `GET /health`, `GET /health/ready`
 - `GET /auth/github`, `GET /auth/github/callback`, `GET /auth/me`, `POST /auth/logout`
 - `GET /courses` (authenticated, role-scoped dashboard data)
 - `POST /courses`, `POST /courses/join`, `GET /courses/:courseId/members`, `POST /courses/:courseId/teams`, `POST /courses/:courseId/teams/form`
 - `GET /courses/:courseId/global/teams`
-- `GET /courses/:courseId/global/similarity`, `POST /courses/:courseId/global/similarity/run`
+- `PATCH /courses/:courseId/join-code` rotates and configures a course join code.
+- `GET /courses/:courseId/global/similarity` lists reports. `POST /courses/:courseId/global/similarity/run` returns `202` with a job ID. `GET /courses/:courseId/global/similarity/runs/:jobId` returns course-scoped job status.
+- `/courses/:courseId/projects` lists and creates projects. Project-scoped assignment creation and assignment-scoped versioned submissions, reviews, and file downloads share the course access checks.
 - `GET /courses/:courseId/faculty/overview`, `PUT /courses/:courseId/rubric`, `GET /courses/:courseId/export/csv`
 - `POST /webhooks/github` (GitHub HMAC signature required; push, pull_request, issues)
 - `GET /teams/:teamId`, `PATCH /teams/:teamId/repository`, `GET/PATCH /teams/:teamId/showcase`
@@ -368,15 +394,6 @@ Changing `POSTGRES_PASSWORD` does not rotate credentials inside an already initi
 - `GET/PUT /teams/:teamId/evaluations`, `POST /teams/:teamId/vaporware-audit`, `POST /teams/:teamId/viva/:studentId`, `GET /teams/:teamId/export/pdf`
 - `POST /teams/:teamId/files/presign-upload`, `GET /teams/:teamId/files/presign-download`
 - `GET /public/showcase`, `GET /public/showcase/:teamId`
-
-### PAN validator (Java)
-
-`PanValidator.java` reads PAN values separated by whitespace from an input file and prints whether each value matches the required format.
-
-```text
-javac PanValidator.java
-java PanValidator path\to\pans.txt
-```
 
 ---
 

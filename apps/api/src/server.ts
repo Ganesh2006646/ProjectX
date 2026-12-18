@@ -1,50 +1,43 @@
-import cookieParser from "cookie-parser";
-import cors from "cors";
-import express from "express";
-import { authRouter } from "./auth";
+import { createApp } from "./app";
 import { config } from "./config";
-import { closeGitHubEventsQueue } from "./contribution-queue";
-import { coursesRouter } from "./courses";
+import { closeGitHubEventsQueue, startGitHubEventsWorker } from "./contribution-queue";
 import { prisma } from "./db";
-import {
-  courseEvaluationRouter,
-  publicShowcaseRouter,
-  teamEvaluationRouter
-} from "./evaluations";
-import { githubWebhookRouter } from "./github-webhook";
-import { closeObjectStorage } from "./storage";
-import { teamsRouter } from "./team-routes";
+import { redisConnection } from "./redis-client";
+import { closeSimilarityQueue, startSimilarityWorker } from "./similarity-queue";
+import { cleanDeletedObjects, closeObjectStorage } from "./storage";
 
-const app = express();
-app.use(cors({ origin: config.webOrigin, credentials: true }));
-app.use("/webhooks/github", githubWebhookRouter);
-app.use(express.json({ limit: "32kb" }));
-app.use(cookieParser());
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
-app.use("/auth", authRouter);
-app.use("/public/showcase", publicShowcaseRouter);
-app.use("/courses", coursesRouter);
-app.use("/courses", courseEvaluationRouter);
-app.use("/teams", teamsRouter);
-app.use("/teams", teamEvaluationRouter);
-app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(error);
-  res.status(500).json({ error: "Internal server error" });
-});
+const app = createApp();
+const server = app.listen(config.port, "0.0.0.0", () => console.log(`API listening on port ${config.port}`));
+startGitHubEventsWorker();
+let stopping = false;
+let similarityRetry: ReturnType<typeof setTimeout> | undefined;
+function startSimilarity() {
+  void startSimilarityWorker().catch((error) => {
+    console.error("Unable to start similarity worker", error);
+    if (!stopping) similarityRetry = setTimeout(startSimilarity, 5000);
+  });
+}
+startSimilarity();
 
-const server = app.listen(config.port, () => {
-  console.log(`API listening on port ${config.port}`);
-});
+let objectCleanup: Promise<void> | undefined;
+const storageCleanup = setInterval(() => {
+  objectCleanup ??= cleanDeletedObjects()
+    .catch((error) => console.error("Object cleanup failed", error))
+    .finally(() => { objectCleanup = undefined; });
+}, 60_000);
 
 function shutdown(): void {
+  if (stopping) return;
+  stopping = true;
+  clearInterval(storageCleanup);
+  clearTimeout(similarityRetry);
   server.close(() => {
-    void closeGitHubEventsQueue()
-      .then(() => prisma.$disconnect())
-      .then(() => {
+    void Promise.all([closeGitHubEventsQueue(), closeSimilarityQueue(), objectCleanup])
+      .then(async () => {
+        redisConnection.disconnect();
+        await prisma.$disconnect();
         closeObjectStorage();
-        process.exit(0);
-      })
-      .catch((error: unknown) => {
+      }).catch((error: unknown) => {
         console.error("Graceful shutdown failed", error);
         process.exitCode = 1;
       });

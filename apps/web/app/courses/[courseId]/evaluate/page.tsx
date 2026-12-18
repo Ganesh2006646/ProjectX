@@ -1,7 +1,7 @@
 import { EvaluationConsole } from "../../../../components/evaluation-console";
 
 export default async function CourseEvaluationPage({
-  params
+  params,
 }: {
   params: Promise<{ courseId: string }>;
 }) {

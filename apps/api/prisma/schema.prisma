@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -38,9 +39,11 @@ model User {
   email                      String              @unique
   name                       String
   role                       Role                @default(STUDENT)
+  tokenVersion               Int                 @default(0)
   courses                    Course[]            @relation("CourseOwner")
   memberships                CourseMembership[]
-  teamMembers                TeamMember[]
+  teamMembers                TeamMember[]        @relation("TeamMemberUser")
+  studentTeamMemberships     TeamMember[]        @relation("TeamMemberStudentRole")
   assignedTasks              Task[]              @relation("TaskAssignee")
   contributionEvents         ContributionEvent[]
   vivaQuestionSets           VivaQuestionSet[]
@@ -52,12 +55,16 @@ model User {
   reviewedSubmissions        Submission[]        @relation("SubmissionReviewer")
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
+
+  @@unique([id, role], map: "User_id_role_membership_key")
 }
 
 model Course {
   id                String             @id @default(cuid())
   name              String
   joinCode          String             @unique
+  joinCodeEnabled   Boolean            @default(true)
+  joinCodeExpiresAt DateTime?          @default(dbgenerated("(now() + '30 days'::interval)"))
   ownerId           String
   owner             User               @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   memberships       CourseMembership[]
@@ -79,6 +86,7 @@ model CourseMembership {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   joinedAt DateTime @default(now())
+  teamMemberships TeamMember[]
 
   @@id([userId, courseId])
 }
@@ -91,15 +99,19 @@ model Team {
   githubRepoUrl         String?             @unique
   readmeContent         String?             @db.Text
   isPublishedToShowcase Boolean             @default(false)
+  showcaseEndorsedById  String?
+  showcaseApprovedById  String?
   showcaseSummary       String?             @db.Text
   showcaseTags          String[]            @default([])
   demoUrl               String?
   course                Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  members               TeamMember[]
+  members               TeamMember[]        @relation("TeamMemberships")
+  courseMembers         TeamMember[]        @relation("TeamMemberCourse")
   boardColumns          BoardColumn[]
   tasks                 Task[]
   contributionEvents    ContributionEvent[]
-  readmeEmbedding       ReadmeEmbedding?
+  readmeEmbedding       ReadmeEmbedding?    @relation("ReadmeTeam")
+  courseReadmeEmbeddings ReadmeEmbedding[]  @relation("ReadmeTeamCourse")
   similarityAsA         SimilarityReport[]  @relation("SimilarityTeamA")
   similarityAsB         SimilarityReport[]  @relation("SimilarityTeamB")
   vaporwareAudits       VaporwareAudit[]
@@ -108,15 +120,21 @@ model Team {
   projectAssignments    ProjectAssignment[]
 
   @@unique([courseId, name])
+  @@unique([id, courseId])
 }
 
 model TeamMember {
   userId   String
   teamId   String
   courseId String
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  team     Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+  membershipRole Role @default(STUDENT)
+  user     User   @relation("TeamMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  team     Team   @relation("TeamMemberships", fields: [teamId], references: [id], onDelete: Cascade)
   course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollment CourseMembership? @relation(fields: [userId, courseId], references: [userId, courseId], onDelete: Cascade, onUpdate: NoAction, map: "TeamMember_enrolled_fkey")
+  courseTeam Team? @relation("TeamMemberCourse", fields: [teamId, courseId], references: [id, courseId], onDelete: Cascade, onUpdate: NoAction, map: "TeamMember_team_course_fkey")
+  student User? @relation("TeamMemberStudentRole", fields: [userId, membershipRole], references: [id, role], onDelete: Cascade, onUpdate: NoAction, map: "TeamMember_user_role_fkey")
 
   @@id([userId, teamId])
   @@unique([courseId, userId])
@@ -145,8 +163,9 @@ model ReadmeEmbedding {
   courseId    String
   contentHash String
   embedding   Unsupported("vector(384)")
-  updatedAt   DateTime                   @updatedAt
-  team        Team                       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  updatedAt   DateTime                   @default(now()) @updatedAt
+  team        Team                       @relation("ReadmeTeam", fields: [teamId], references: [id], onDelete: Cascade)
+  courseTeam  Team?                      @relation("ReadmeTeamCourse", fields: [teamId, courseId], references: [id, courseId], onDelete: Cascade, onUpdate: NoAction, map: "ReadmeEmbedding_team_course_fkey")
   course      Course                     @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@index([courseId])
@@ -198,6 +217,13 @@ model Task {
   @@index([teamId, columnId, position])
 }
 
+model ObjectDeletion {
+  objectKey String @id
+  deleteAfter DateTime @default(now())
+
+  @@index([deleteAfter])
+}
+
 model Project {
   id                     String              @id @default(cuid())
   courseId               String
@@ -232,6 +258,7 @@ model ProjectAssignment {
   studentId          String?
   deadlineOverrideAt DateTime?
   assignedAt         DateTime     @default(now())
+  nextVersion        Int          @default(1)
   project            Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   team               Team?        @relation(fields: [teamId], references: [id], onDelete: Cascade)
   student            User?        @relation("AssignedStudent", fields: [studentId], references: [id], onDelete: Cascade)

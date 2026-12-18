@@ -9,86 +9,120 @@
     {
       "name": "API health",
       "request": { "method": "GET", "url": "{{apiBase}}/health" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": [
-            "pm.test('API is healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });"
-          ]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('API is healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Analyzer health",
       "request": { "method": "GET", "url": "{{analyzerBase}}/health" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": [
-            "pm.test('Analyzer is healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });"
-          ]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Analyzer is healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ok'); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Public showcase list",
       "request": { "method": "GET", "url": "{{apiBase}}/public/showcase" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": [
-            "pm.test('Public showcase is available without login', function () { pm.response.to.have.status(200); });",
-            "pm.test('Response does not include private evaluation details', function () { const body = pm.response.json(); pm.expect(JSON.stringify(body)).not.to.match(/anomalyFlags|similarityReports|rubricEvaluations|vivaQuestionSets|attachmentKey|tasks/); });"
-          ]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Public showcase is available without login', function () { pm.response.to.have.status(200); });",
+              "pm.test('Response does not include private evaluation details', function () { const body = pm.response.json(); pm.expect(JSON.stringify(body)).not.to.match(/anomalyFlags|similarityReports|rubricEvaluations|vivaQuestionSets|attachmentKey|tasks/); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Faculty overview requires authentication",
-      "request": { "method": "GET", "url": "{{apiBase}}/courses/{{courseId}}/faculty/overview" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('Faculty overview rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "request": {
+        "method": "GET",
+        "url": "{{apiBase}}/courses/{{courseId}}/faculty/overview"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Faculty overview rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Rubric management requires authentication",
-      "request": { "method": "GET", "url": "{{apiBase}}/courses/{{courseId}}/rubric" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('Rubric rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "request": {
+        "method": "GET",
+        "url": "{{apiBase}}/courses/{{courseId}}/rubric"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rubric rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "CSV export requires authentication",
-      "request": { "method": "GET", "url": "{{apiBase}}/courses/{{courseId}}/export/csv" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('CSV export rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "request": {
+        "method": "GET",
+        "url": "{{apiBase}}/courses/{{courseId}}/export/csv"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('CSV export rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Vaporware audit requires authentication",
-      "request": { "method": "GET", "url": "{{apiBase}}/teams/{{teamId}}/vaporware-audit" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('Vaporware audit rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "request": {
+        "method": "GET",
+        "url": "{{apiBase}}/teams/{{teamId}}/vaporware-audit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Vaporware audit rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Vaporware audit generation requires authentication",
@@ -98,24 +132,35 @@
         "body": { "mode": "raw", "raw": "{}" },
         "url": "{{apiBase}}/teams/{{teamId}}/vaporware-audit"
       },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('Vaporware audit generation rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Vaporware audit generation rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Viva questions require authentication",
-      "request": { "method": "GET", "url": "{{apiBase}}/teams/{{teamId}}/viva" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('Viva questions reject anonymous access', function () { pm.response.to.have.status(401); });"]
+      "request": {
+        "method": "GET",
+        "url": "{{apiBase}}/teams/{{teamId}}/viva"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Viva questions reject anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Viva generation requires authentication",
@@ -125,13 +170,17 @@
         "body": { "mode": "raw", "raw": "{}" },
         "url": "{{apiBase}}/teams/{{teamId}}/viva/{{studentId}}"
       },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('Viva generation rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Viva generation rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "Rubric evaluation requires authentication",
@@ -141,24 +190,35 @@
         "body": { "mode": "raw", "raw": "{\"scores\":{},\"feedback\":\"\"}" },
         "url": "{{apiBase}}/teams/{{teamId}}/evaluations"
       },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('Rubric evaluation rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rubric evaluation rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     },
     {
       "name": "PDF export requires authentication",
-      "request": { "method": "GET", "url": "{{apiBase}}/teams/{{teamId}}/export/pdf" },
-      "event": [{
-        "listen": "test",
-        "script": {
-          "type": "text/javascript",
-          "exec": ["pm.test('PDF export rejects anonymous access', function () { pm.response.to.have.status(401); });"]
+      "request": {
+        "method": "GET",
+        "url": "{{apiBase}}/teams/{{teamId}}/export/pdf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('PDF export rejects anonymous access', function () { pm.response.to.have.status(401); });"
+            ]
+          }
         }
-      }]
+      ]
     }
   ]
 }

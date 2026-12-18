@@ -51,7 +51,9 @@ def test_tree_sitter_parses_every_required_language():
         ".mts": "function run(): number { return 1; }",
         ".cts": "function run(): number { return 1; }",
     }
-    assert {extension for extension in samples if extension not in SUPPORTED_LANGUAGES} == set()
+    assert {
+        extension for extension in samples if extension not in SUPPORTED_LANGUAGES
+    } == set()
     for extension, source in samples.items():
         assert parse_source(f"sample{extension}", source) is not None
 
@@ -104,12 +106,14 @@ def test_bulk_dump_requires_large_delta_in_a_late_commit():
 
 def test_padding_and_repeated_low_signal_churn_are_flagged():
     result = analyze_changes(
-        [{
-            "path": "src/example.py",
-            "before": "def unchanged():\n    return 1\n",
-            "after": "def unchanged():\n    return 1\n",
-            "additions": 80,
-        }],
+        [
+            {
+                "path": "src/example.py",
+                "before": "def unchanged():\n    return 1\n",
+                "after": "def unchanged():\n    return 1\n",
+                "additions": 80,
+            }
+        ],
         recent_zero_progress_count=3,
     )
     assert result["score"] == 0
@@ -141,33 +145,45 @@ def test_winnowing_normalizes_identifiers_and_literals():
 def test_health_diff_and_winnowing_request_contracts():
     assert health() == {"status": "ok"}
     diff_response = analyze_diff(
-        DiffRequest.model_validate({
-            "changes": [{
-                "path": "src/example.py",
-                "before": "",
-                "after": "def added():\n    return 1\n",
-                "additions": 2,
-            }],
-            "commit_count": 1,
-            "late_commit": False,
-            "recent_zero_progress_count": 0,
-        }),
+        DiffRequest.model_validate(
+            {
+                "changes": [
+                    {
+                        "path": "src/example.py",
+                        "before": "",
+                        "after": "def added():\n    return 1\n",
+                        "additions": 2,
+                    }
+                ],
+                "commit_count": 1,
+                "late_commit": False,
+                "recent_zero_progress_count": 0,
+            }
+        ),
     )
     assert diff_response["score"] == 3.0
-    similarity_response = similarity_winnowing(SimilarityRequest.model_validate({
-            "filesA": [{"path": "main.py", "content": "def run():\n return 1"}],
-            "filesB": [{"path": "other.py", "content": "def execute():\n return 2"}],
-        }))
+    similarity_response = similarity_winnowing(
+        SimilarityRequest.model_validate(
+            {
+                "filesA": [{"path": "main.py", "content": "def run():\n return 1"}],
+                "filesB": [
+                    {"path": "other.py", "content": "def execute():\n return 2"}
+                ],
+            }
+        )
+    )
     assert similarity_response["score"] == 100.0
 
 
 def test_ai_endpoints_use_deterministic_fallback_without_api_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    audit_request = VaporwareAuditRequest.model_validate({
-        "readmeText": "# Features\n- Supports reports\n- Supports reports",
-        "astInventory": {"functions": 2},
-        "fileTree": ["src/reports.py"],
-    })
+    audit_request = VaporwareAuditRequest.model_validate(
+        {
+            "readmeText": "# Features\n- Supports reports\n- Supports reports",
+            "astInventory": {"functions": 2},
+            "fileTree": ["src/reports.py"],
+        }
+    )
     first_audit = vaporware_audit(audit_request).model_dump()
     assert first_audit == vaporware_audit(audit_request).model_dump()
     assert first_audit["modelUsed"] == "mock-fallback"
@@ -176,11 +192,17 @@ def test_ai_endpoints_use_deterministic_fallback_without_api_key(monkeypatch):
     assert len(first_audit["unverifiedClaims"]) == 2
     assert "Mock fallback" in first_audit["summary"]
 
-    viva = viva_questions(VivaQuestionsRequest.model_validate({
-        "studentName": "Student",
-        "authoredFiles": [{"path": "src/reports.py", "diff": "+def report(): pass"}],
-        "astSummary": "one function",
-    })).model_dump()
+    viva = viva_questions(
+        VivaQuestionsRequest.model_validate(
+            {
+                "studentName": "Student",
+                "authoredFiles": [
+                    {"path": "src/reports.py", "diff": "+def report(): pass"}
+                ],
+                "astSummary": "one function",
+            }
+        )
+    ).model_dump()
     assert viva["modelUsed"] == "mock-fallback"
     assert len(viva["questions"]) == 4
     assert viva["questions"][0]["fileRef"] == "src/reports.py"
@@ -195,36 +217,55 @@ def test_ai_endpoints_validate_and_return_mocked_gemini_output(monkeypatch):
     def fake_generate(output_model, prompt):
         calls.append((output_model, prompt))
         if output_model is VaporwareAuditOutput:
-            return output_model.model_validate({
-                "realityScore": 82,
-                "verifiedClaims": [{"claim": "Has reports", "evidence": "src/reports.py defines report()"}],
-                "unverifiedClaims": [],
-                "summary": "Most claims have implementation evidence.",
-            })
-        return output_model.model_validate({
-            "questions": [
+            return output_model.model_validate(
                 {
-                    "question": f"Question {index} about report()",
-                    "expectedAnswer": "To generate a report.",
-                    "difficulty": "medium",
-                    "fileRef": "src/reports.py",
-                    "reasoning": "The diff adds the report function.",
+                    "realityScore": 82,
+                    "verifiedClaims": [
+                        {
+                            "claim": "Has reports",
+                            "evidence": "src/reports.py defines report()",
+                        }
+                    ],
+                    "unverifiedClaims": [],
+                    "summary": "Most claims have implementation evidence.",
                 }
-                for index in range(4)
-            ],
-        })
+            )
+        return output_model.model_validate(
+            {
+                "questions": [
+                    {
+                        "question": f"Question {index} about report()",
+                        "expectedAnswer": "To generate a report.",
+                        "difficulty": "medium",
+                        "fileRef": "src/reports.py",
+                        "reasoning": "The diff adds the report function.",
+                    }
+                    for index in range(4)
+                ],
+            }
+        )
 
     monkeypatch.setattr("analyzer.main._generate_gemini_response", fake_generate)
-    audit = vaporware_audit(VaporwareAuditRequest.model_validate({
-        "readmeText": "Reports are supported.",
-        "astInventory": {"functions": ["report"]},
-        "fileTree": ["src/reports.py"],
-    }))
-    viva = viva_questions(VivaQuestionsRequest.model_validate({
-        "studentName": "Student",
-        "authoredFiles": [{"path": "src/reports.py", "diff": "+def report(): pass"}],
-        "astSummary": "report function",
-    }))
+    audit = vaporware_audit(
+        VaporwareAuditRequest.model_validate(
+            {
+                "readmeText": "Reports are supported.",
+                "astInventory": {"functions": ["report"]},
+                "fileTree": ["src/reports.py"],
+            }
+        )
+    )
+    viva = viva_questions(
+        VivaQuestionsRequest.model_validate(
+            {
+                "studentName": "Student",
+                "authoredFiles": [
+                    {"path": "src/reports.py", "diff": "+def report(): pass"}
+                ],
+                "astSummary": "report function",
+            }
+        )
+    )
 
     assert audit.modelUsed == "gemini-test-model"
     assert audit.realityScore == 82
@@ -240,18 +281,22 @@ def test_ai_request_models_reject_oversized_and_unexpected_fields():
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
-        VaporwareAuditRequest.model_validate({
-            "readmeText": "x" * 120_001,
-            "astInventory": {},
-            "fileTree": [],
-        })
+        VaporwareAuditRequest.model_validate(
+            {
+                "readmeText": "x" * 120_001,
+                "astInventory": {},
+                "fileTree": [],
+            }
+        )
     with pytest.raises(ValidationError):
-        VivaQuestionsRequest.model_validate({
-            "studentName": "Student",
-            "authoredFiles": [],
-            "astSummary": "",
-            "unexpected": True,
-        })
+        VivaQuestionsRequest.model_validate(
+            {
+                "studentName": "Student",
+                "authoredFiles": [],
+                "astSummary": "",
+                "unexpected": True,
+            }
+        )
 
 
 def test_ai_endpoint_rejects_invalid_gemini_output(monkeypatch):
@@ -261,19 +306,23 @@ def test_ai_endpoint_rejects_invalid_gemini_output(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
 
     def invalid_output(output_model, _prompt):
-        return output_model.model_validate({
-            "realityScore": 101,
-            "verifiedClaims": [],
-            "unverifiedClaims": [],
-            "summary": "Invalid score.",
-        })
+        return output_model.model_validate(
+            {
+                "realityScore": 101,
+                "verifiedClaims": [],
+                "unverifiedClaims": [],
+                "summary": "Invalid score.",
+            }
+        )
 
     monkeypatch.setattr("analyzer.main._generate_gemini_response", invalid_output)
-    request = VaporwareAuditRequest.model_validate({
-        "readmeText": "A claim.",
-        "astInventory": {},
-        "fileTree": [],
-    })
+    request = VaporwareAuditRequest.model_validate(
+        {
+            "readmeText": "A claim.",
+            "astInventory": {},
+            "fileTree": [],
+        }
+    )
     with pytest.raises(HTTPException) as error:
         vaporware_audit(request)
     assert error.value.status_code == 502
@@ -300,11 +349,13 @@ def test_default_gemini_model_and_unsupported_model_error_handling(monkeypatch):
         raise UnsupportedModelError("models/invalid-model-id is not found")
 
     monkeypatch.setattr("analyzer.main._generate_gemini_response", raise_model_error)
-    request = VaporwareAuditRequest.model_validate({
-        "readmeText": "A claim.",
-        "astInventory": {},
-        "fileTree": [],
-    })
+    request = VaporwareAuditRequest.model_validate(
+        {
+            "readmeText": "A claim.",
+            "astInventory": {},
+            "fileTree": [],
+        }
+    )
     with pytest.raises(HTTPException) as error:
         vaporware_audit(request)
     assert error.value.status_code == 502

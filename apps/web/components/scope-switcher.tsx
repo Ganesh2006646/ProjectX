@@ -29,14 +29,24 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 }
 
 function initials(name: string): string {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "?";
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0] ?? "")
+      .join("")
+      .toUpperCase() || "?"
+  );
 }
 
 function safeAvatarUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
   } catch {
     return null;
   }
@@ -69,7 +79,9 @@ export function ScopeSwitcher() {
     }
     let active = true;
     setLoading(true);
-    apiFetch<{ teams: TeamOption[] }>(`/courses/${encodeURIComponent(courseId)}/global/teams`)
+    apiFetch<{ teams: TeamOption[] }>(
+      `/courses/${encodeURIComponent(courseId)}/global/teams`,
+    )
       .then((result) => {
         if (active) {
           setTeams(result.teams);
@@ -78,7 +90,9 @@ export function ScopeSwitcher() {
       })
       .catch((cause: unknown) => {
         if (active) {
-          setError(cause instanceof Error ? cause.message : "Unable to load teams");
+          setError(
+            cause instanceof Error ? cause.message : "Unable to load teams",
+          );
         }
       })
       .finally(() => {
@@ -98,7 +112,9 @@ export function ScopeSwitcher() {
     setCreateError("");
     if (!courseId) return;
     let active = true;
-    apiFetch<CourseMembersResponse>(`/courses/${encodeURIComponent(courseId)}/members`)
+    apiFetch<CourseMembersResponse>(
+      `/courses/${encodeURIComponent(courseId)}/members`,
+    )
       .then((result) => {
         if (!active) return;
         setStudents(result.students);
@@ -106,7 +122,11 @@ export function ScopeSwitcher() {
       })
       .catch((cause: unknown) => {
         if (active) {
-          setCreateError(cause instanceof Error ? cause.message : "Unable to load course students");
+          setCreateError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load course students",
+          );
           setCanCreateTeams(false);
         }
       });
@@ -119,7 +139,7 @@ export function ScopeSwitcher() {
     setSelectedMemberIds((current) =>
       current.includes(memberId)
         ? current.filter((id) => id !== memberId)
-        : [...current, memberId]
+        : [...current, memberId],
     );
   }
 
@@ -129,30 +149,35 @@ export function ScopeSwitcher() {
     setCreating(true);
     setCreateError("");
     try {
-      const result = await apiFetch<{ team: TeamOption & { description: string | null } }>(
-        `/courses/${encodeURIComponent(courseId)}/teams`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            name: teamName.trim(),
-            description: teamDescription.trim(),
-            memberIds: selectedMemberIds
-          })
-        }
-      );
+      const result = await apiFetch<{
+        team: TeamOption & { description: string | null };
+      }>(`/courses/${encodeURIComponent(courseId)}/teams`, {
+        method: "POST",
+        body: JSON.stringify({
+          name: teamName.trim(),
+          description: teamDescription.trim(),
+          memberIds: selectedMemberIds,
+        }),
+      });
       setTeams((current) =>
-        [...current, result.team].sort((left, right) => left.name.localeCompare(right.name))
+        [...current, result.team].sort((left, right) =>
+          left.name.localeCompare(right.name),
+        ),
       );
       setStudents((current) =>
-        current.filter((student) => !selectedMemberIds.includes(student.id))
+        current.filter((student) => !selectedMemberIds.includes(student.id)),
       );
       setCreateOpen(false);
       setTeamName("");
       setTeamDescription("");
       setSelectedMemberIds([]);
-      router.push(`/courses/${encodeURIComponent(courseId)}/teams/${encodeURIComponent(result.team.id)}`);
+      router.push(
+        `/courses/${encodeURIComponent(courseId)}/teams/${encodeURIComponent(result.team.id)}`,
+      );
     } catch (cause) {
-      setCreateError(cause instanceof Error ? cause.message : "Unable to create the team");
+      setCreateError(
+        cause instanceof Error ? cause.message : "Unable to create the team",
+      );
     } finally {
       setCreating(false);
     }
@@ -169,7 +194,9 @@ export function ScopeSwitcher() {
   return (
     <header className="scopeSwitcher">
       <div className="scopeBrand">
-        <Link href="/" className="brandMark" aria-label="ProjectX home">PX</Link>
+        <Link href="/" className="brandMark" aria-label="ProjectX home">
+          PX
+        </Link>
         <div>
           <strong>ProjectX</strong>
           <span>Course workspace</span>
@@ -192,13 +219,23 @@ export function ScopeSwitcher() {
             onChange={(event) => {
               const nextTeamId = event.target.value;
               if (nextTeamId) {
-                router.push(`/courses/${encodeURIComponent(courseId)}/teams/${encodeURIComponent(nextTeamId)}`);
+                router.push(
+                  `/courses/${encodeURIComponent(courseId)}/teams/${encodeURIComponent(nextTeamId)}`,
+                );
               }
             }}
           >
-            <option value="">{loading ? "Loading teams..." : "Select your team"}</option>
-            {teamId && !activeTeam && <option value={teamId}>Current team</option>}
-            {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+            <option value="">
+              {loading ? "Loading teams..." : "Select your team"}
+            </option>
+            {teamId && !activeTeam && (
+              <option value={teamId}>Current team</option>
+            )}
+            {teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
+              </option>
+            ))}
           </select>
         </label>
         {canCreateTeams && (
@@ -217,9 +254,13 @@ export function ScopeSwitcher() {
       <ThemeToggle />
       <div className="scopeStatus">
         <span className={`scopeStatusDot${isGlobal ? " global" : ""}`} />
-        {isGlobal ? "Global scope" : activeTeam?.name ?? "Private scope"}
+        {isGlobal ? "Global scope" : (activeTeam?.name ?? "Private scope")}
       </div>
-      {error && <p className="scopeLoadError" role="status">{error}</p>}
+      {error && (
+        <p className="scopeLoadError" role="status">
+          {error}
+        </p>
+      )}
       {createOpen && (
         <Modal
           eyebrow="Team management"
@@ -228,8 +269,13 @@ export function ScopeSwitcher() {
             if (!creating) setCreateOpen(false);
           }}
         >
-          <p className="modalLead">Create a private team and add students who belong to this course.</p>
-          <form className="modalForm" onSubmit={(event) => void createTeam(event)}>
+          <p className="modalLead">
+            Create a private team and add students who belong to this course.
+          </p>
+          <form
+            className="modalForm"
+            onSubmit={(event) => void createTeam(event)}
+          >
             <label htmlFor="team-name">Team name</label>
             <TextInput
               id="team-name"
@@ -252,7 +298,9 @@ export function ScopeSwitcher() {
             <fieldset className="teamMemberPicker">
               <legend>Team members</legend>
               {students.length === 0 ? (
-                <p className="teamMemberEmpty">No students are currently enrolled in this course.</p>
+                <p className="teamMemberEmpty">
+                  No students are currently enrolled in this course.
+                </p>
               ) : (
                 students.map((student) => {
                   const avatarSrc = safeAvatarUrl(student.avatarUrl);
@@ -263,15 +311,28 @@ export function ScopeSwitcher() {
                         checked={selectedMemberIds.includes(student.id)}
                         onChange={() => toggleMember(student.id)}
                       />
-                      <span className="teamAvatar pickerAvatar" aria-hidden="true">
+                      <span
+                        className="teamAvatar pickerAvatar"
+                        aria-hidden="true"
+                      >
                         {avatarSrc && (
-                          <img src={avatarSrc} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />
+                          <img
+                            src={avatarSrc}
+                            alt=""
+                            onError={(event) => {
+                              event.currentTarget.hidden = true;
+                            }}
+                          />
                         )}
                         <span>{initials(student.name)}</span>
                       </span>
                       <span className="teamRosterPickerIdentity">
                         <strong>{student.name}</strong>
-                        <small>{student.githubUsername ? `@${student.githubUsername}` : "GitHub username unavailable"}</small>
+                        <small>
+                          {student.githubUsername
+                            ? `@${student.githubUsername}`
+                            : "GitHub username unavailable"}
+                        </small>
                       </span>
                     </label>
                   );
@@ -280,7 +341,11 @@ export function ScopeSwitcher() {
             </fieldset>
             {createError && <Notice variant="error">{createError}</Notice>}
             <div className="modalActions">
-              <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={creating}>
+              <Button
+                variant="secondary"
+                onClick={() => setCreateOpen(false)}
+                disabled={creating}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={creating || !teamName.trim()}>

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TableHTMLAttributes } from "react";
+import {
+  useEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TableHTMLAttributes,
+} from "react";
 import { Icon, type IconName } from "./icons";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -11,7 +19,13 @@ export function Button({
   type = "button",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
-  return <button type={type} className={`pxButton pxButton--${variant} ${className}`.trim()} {...props} />;
+  return (
+    <button
+      type={type}
+      className={`pxButton pxButton--${variant} ${className}`.trim()}
+      {...props}
+    />
+  );
 }
 
 export function Card({
@@ -19,29 +33,45 @@ export function Card({
   className = "",
   children,
   ...props
-}: HTMLAttributes<HTMLElement> & { as?: "article" | "section" | "div"; children: ReactNode }) {
+}: HTMLAttributes<HTMLElement> & {
+  as?: "article" | "section" | "div";
+  children: ReactNode;
+}) {
   const Element = as;
-  return <Element className={`pxCard ${className}`.trim()} {...props}>{children}</Element>;
+  return (
+    <Element className={`pxCard ${className}`.trim()} {...props}>
+      {children}
+    </Element>
+  );
 }
 
 export function Badge({
   variant = "neutral",
   className = "",
-  children
+  children,
 }: {
   variant?: "neutral" | "primary" | "success" | "warning" | "danger";
   className?: string;
   children: ReactNode;
 }) {
-  return <span className={`pxBadge pxBadge--${variant} ${className}`.trim()}>{children}</span>;
+  return (
+    <span className={`pxBadge pxBadge--${variant} ${className}`.trim()}>
+      {children}
+    </span>
+  );
 }
 
-export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function TextInput({
+  className = "",
+  ...props
+}: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`pxInput ${className}`.trim()} {...props} />;
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`pxSkeleton ${className}`.trim()} aria-hidden="true" />;
+  return (
+    <div className={`pxSkeleton ${className}`.trim()} aria-hidden="true" />
+  );
 }
 
 export function EmptyState({
@@ -49,7 +79,7 @@ export function EmptyState({
   description,
   action,
   icon,
-  className = ""
+  className = "",
 }: {
   title: string;
   description: string;
@@ -70,19 +100,26 @@ export function EmptyState({
 export function Notice({
   variant = "info",
   children,
-  className = ""
+  className = "",
 }: {
   variant?: "info" | "success" | "warning" | "error";
   children: ReactNode;
   className?: string;
 }) {
-  return <p className={`pxNotice pxNotice--${variant} ${className}`.trim()} role={variant === "error" ? "alert" : "status"}>{children}</p>;
+  return (
+    <p
+      className={`pxNotice pxNotice--${variant} ${className}`.trim()}
+      role={variant === "error" ? "alert" : "status"}
+    >
+      {children}
+    </p>
+  );
 }
 
 export function Toast({
   message,
   variant = "success",
-  onDismiss
+  onDismiss,
 }: {
   message: string;
   variant?: "success" | "error";
@@ -96,10 +133,19 @@ export function Toast({
   }, [onDismiss]);
 
   return (
-    <div className={`pxToast pxToast--${variant}`} role={variant === "error" ? "alert" : "status"}>
+    <div
+      className={`pxToast pxToast--${variant}`}
+      role={variant === "error" ? "alert" : "status"}
+    >
       <Icon name={icon} size={16} />
       <span>{message}</span>
-      <Button variant="ghost" aria-label="Dismiss notification" onClick={onDismiss}><Icon name="close" size={15} /></Button>
+      <Button
+        variant="ghost"
+        aria-label="Dismiss notification"
+        onClick={onDismiss}
+      >
+        <Icon name="close" size={15} />
+      </Button>
     </div>
   );
 }
@@ -109,14 +155,18 @@ export function Table({
   children,
   ...props
 }: TableHTMLAttributes<HTMLTableElement>) {
-  return <table className={`pxTable ${className}`.trim()} {...props}>{children}</table>;
+  return (
+    <table className={`pxTable ${className}`.trim()} {...props}>
+      {children}
+    </table>
+  );
 }
 
 export function Modal({
   title,
   eyebrow = "ProjectX",
   children,
-  onClose
+  onClose,
 }: {
   title: string;
   eyebrow?: string;
@@ -137,7 +187,12 @@ export function Modal({
   }, []);
 
   return (
-    <div className="pxModalBackdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div
+      className="pxModalBackdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <section
         ref={dialogRef}
         className="pxModal"
@@ -147,8 +202,18 @@ export function Modal({
         tabIndex={-1}
       >
         <div className="pxModalHeader">
-          <div><span className="sectionEyebrow">{eyebrow}</span><h2 id="px-modal-title">{title}</h2></div>
-          <Button variant="ghost" className="pxModalClose" aria-label="Close dialog" onClick={onClose}><Icon name="close" size={17} /></Button>
+          <div>
+            <span className="sectionEyebrow">{eyebrow}</span>
+            <h2 id="px-modal-title">{title}</h2>
+          </div>
+          <Button
+            variant="ghost"
+            className="pxModalClose"
+            aria-label="Close dialog"
+            onClick={onClose}
+          >
+            <Icon name="close" size={17} />
+          </Button>
         </div>
         {children}
       </section>

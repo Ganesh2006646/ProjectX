@@ -1,11 +1,20 @@
-export const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+export const apiUrl =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+export const githubWebhookUrl = `${process.env.NEXT_PUBLIC_WEBHOOK_URL || apiUrl}/webhooks/github`;
+
+export function redirectToSignIn() {
+  if (typeof window !== "undefined") {
+    const returnTo = window.location.pathname + window.location.search;
+    window.location.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+}
 
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
     public readonly code?: string,
-    public readonly reauthRequired?: boolean
+    public readonly reauthRequired?: boolean,
   ) {
     super(message);
     this.name = "ApiError";
@@ -15,7 +24,7 @@ export class ApiError extends Error {
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
-  options: { credentials?: RequestCredentials } = {}
+  options: { credentials?: RequestCredentials } = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) {
@@ -26,15 +35,19 @@ export async function apiFetch<T>(
     ...init,
     headers,
     credentials: options.credentials ?? "include",
-    cache: "no-store"
+    cache: "no-store",
   });
 
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined" && options.credentials !== "omit" &&
+        (window.location.pathname.startsWith("/courses/") || (window.location.pathname === "/" && path !== "/auth/me"))) {
+      redirectToSignIn();
+    }
     let message = `Request failed (${response.status})`;
     let code: string | undefined;
     let reauthRequired: boolean | undefined;
     try {
-      const body = await response.json() as {
+      const body = (await response.json()) as {
         error?: unknown;
         code?: unknown;
         reauthRequired?: unknown;
@@ -56,5 +69,5 @@ export async function apiFetch<T>(
   if (response.status === 204) {
     return undefined as T;
   }
-  return await response.json() as T;
+  return (await response.json()) as T;
 }

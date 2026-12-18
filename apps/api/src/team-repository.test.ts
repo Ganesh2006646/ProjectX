@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => {
     GITHUB_CLIENT_ID: "test-client",
     GITHUB_CLIENT_SECRET: "test-secret",
     GITHUB_WEBHOOK_SECRET: "test-webhook-secret",
-    GITHUB_TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    GITHUB_TOKEN_ENCRYPTION_KEY:
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   });
   return {
     teamFindUnique: vi.fn(),
     teamFindFirst: vi.fn(),
     teamUpdate: vi.fn(),
+    teamMemberFindFirst: vi.fn(),
     userFindUnique: vi.fn(),
     userUpsert: vi.fn(),
     readmeEmbeddingDeleteMany: vi.fn(),
@@ -24,7 +26,7 @@ const mocks = vi.hoisted(() => {
     contributionEventCreate: vi.fn(),
     contributionEventDeleteMany: vi.fn(),
     analyzerPost: vi.fn(),
-    transaction: vi.fn()
+    transaction: vi.fn(),
   };
 });
 
@@ -33,33 +35,34 @@ vi.mock("./db", () => ({
     team: {
       findUnique: mocks.teamFindUnique,
       findFirst: mocks.teamFindFirst,
-      update: mocks.teamUpdate
+      update: mocks.teamUpdate,
     },
+    teamMember: { findFirst: mocks.teamMemberFindFirst },
     user: {
       findUnique: mocks.userFindUnique,
-      upsert: mocks.userUpsert
+      upsert: mocks.userUpsert,
     },
     readmeEmbedding: {
-      deleteMany: mocks.readmeEmbeddingDeleteMany
+      deleteMany: mocks.readmeEmbeddingDeleteMany,
     },
     contributionEvent: {
       findUnique: mocks.contributionEventFindUnique,
       findMany: mocks.contributionEventFindMany,
       create: mocks.contributionEventCreate,
-      deleteMany: mocks.contributionEventDeleteMany
+      deleteMany: mocks.contributionEventDeleteMany,
     },
-    $transaction: mocks.transaction
-  }
+    $transaction: mocks.transaction,
+  },
 }));
 
 vi.mock("./analyzer-client", () => ({
-  analyzerPost: mocks.analyzerPost
+  analyzerPost: mocks.analyzerPost,
 }));
 
 vi.mock("./storage", () => ({
   createAttachmentDownloadUrl: vi.fn(),
   createAttachmentUploadUrl: vi.fn(),
-  closeObjectStorage: vi.fn()
+  closeObjectStorage: vi.fn(),
 }));
 
 vi.mock("bullmq", () => ({
@@ -70,13 +73,13 @@ vi.mock("bullmq", () => ({
   Worker: class {
     on = vi.fn();
     close = vi.fn(async () => undefined);
-  }
+  },
 }));
 
 vi.mock("./redis-client", () => ({
   redisConnection: {
-    quit: vi.fn(async () => "OK")
-  }
+    quit: vi.fn(async () => "OK"),
+  },
 }));
 
 import { Prisma } from "@prisma/client";
@@ -99,26 +102,28 @@ function buildApp() {
 function sessionCookieFor(userId: string) {
   const token = jwt.sign({}, process.env.JWT_SECRET as string, {
     subject: userId,
-    expiresIn: "1h"
+    expiresIn: "1h",
   });
   return `session=${token}`;
 }
 
-function mockTeamRecord(options: {
-  id?: string;
-  courseId?: string;
-  ownerId?: string;
-  githubRepoUrl?: string | null;
-  members?: string[];
-  enrolledFaculty?: string[];
-} = {}) {
+function mockTeamRecord(
+  options: {
+    id?: string;
+    courseId?: string;
+    ownerId?: string;
+    githubRepoUrl?: string | null;
+    members?: string[];
+    enrolledFaculty?: string[];
+  } = {},
+) {
   const {
     id = "team-1",
     courseId = "course-1",
     ownerId = "faculty-owner",
     githubRepoUrl = null,
     members = ["student-1"],
-    enrolledFaculty = []
+    enrolledFaculty = [],
   } = options;
   return {
     id,
@@ -131,7 +136,7 @@ function mockTeamRecord(options: {
       id: courseId,
       name: "CS 490",
       ownerId,
-      memberships: enrolledFaculty.map((userId) => ({ userId }))
+      memberships: enrolledFaculty.map((userId) => ({ userId })),
     },
     members: members.map((userId) => ({
       userId,
@@ -140,10 +145,10 @@ function mockTeamRecord(options: {
         name: `User ${userId}`,
         githubId: "1001",
         githubUsername: "studentone",
-        avatarUrl: null
-      }
+        avatarUrl: null,
+      },
     })),
-    _count: { tasks: 2, contributionEvents: 5 }
+    _count: { tasks: 2, contributionEvents: 5 },
   };
 }
 
@@ -154,16 +159,17 @@ beforeEach(() => {
   process.env.GITHUB_TOKEN_ENCRYPTION_KEY =
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-  mocks.transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
-    callback({
-      team: {
-        findFirst: mocks.teamFindFirst,
-        update: mocks.teamUpdate
-      },
-      readmeEmbedding: {
-        deleteMany: mocks.readmeEmbeddingDeleteMany
-      }
-    })
+  mocks.transaction.mockImplementation(
+    async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        team: {
+          findFirst: mocks.teamFindFirst,
+          update: mocks.teamUpdate,
+        },
+        readmeEmbedding: {
+          deleteMany: mocks.readmeEmbeddingDeleteMany,
+        },
+      }),
   );
   mocks.teamFindFirst.mockResolvedValue(null);
   mocks.teamUpdate.mockResolvedValue({});
@@ -194,12 +200,15 @@ describe("GitHub token encryption", () => {
 
 describe("GitHub repository URL validation", () => {
   it("normalizes canonical GitHub URLs and rejects invalid or non-GitHub URLs", () => {
-    expect(parseAndNormalizeGitHubRepoUrl(" https://github.com/ProjectX-Org/Repo-One.git/ "))
-      .toEqual({
-        owner: "ProjectX-Org",
-        repo: "Repo-One",
-        normalizedUrl: "https://github.com/ProjectX-Org/Repo-One"
-      });
+    expect(
+      parseAndNormalizeGitHubRepoUrl(
+        " https://github.com/ProjectX-Org/Repo-One.git/ ",
+      ),
+    ).toEqual({
+      owner: "ProjectX-Org",
+      repo: "Repo-One",
+      normalizedUrl: "https://github.com/ProjectX-Org/Repo-One",
+    });
 
     for (const invalid of [
       "",
@@ -209,7 +218,7 @@ describe("GitHub repository URL validation", () => {
       "https://github.com/owner/repo/issues",
       "https://github.com/owner/repo?tab=readme",
       "https://github.com/owner/..",
-      "not-a-url"
+      "not-a-url",
     ]) {
       expect(() => parseAndNormalizeGitHubRepoUrl(invalid)).toThrow();
     }
@@ -219,18 +228,21 @@ describe("GitHub repository URL validation", () => {
 describe("OAuth scope and reauthorization", () => {
   it("requests repo scope in GitHub OAuth redirect and never exposes encrypted tokens in /auth/me", async () => {
     const app = buildApp();
-    const oauthStart = await request(app).get("/auth/github?returnTo=/courses/c1/teams/t1");
+    const oauthStart = await request(app).get(
+      "/auth/github?returnTo=/courses/c1/teams/t1",
+    );
     expect(oauthStart.status).toBe(302);
     const location = oauthStart.headers.location;
     expect(location).toContain("scope=read%3Auser+user%3Aemail+repo");
 
     const encrypted = encryptGitHubToken("gho_secret_123");
     mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
       id: "student-1",
       name: "Student One",
       email: "student@example.edu",
       role: "STUDENT",
-      githubAccessTokenEncrypted: encrypted
+      githubAccessTokenEncrypted: encrypted,
     });
 
     const me = await request(app)
@@ -243,7 +255,7 @@ describe("OAuth scope and reauthorization", () => {
       name: "Student One",
       email: "student@example.edu",
       role: "STUDENT",
-      hasGitHubRepoAccess: true
+      hasGitHubRepoAccess: true,
     });
     expect(JSON.stringify(me.body)).not.toContain("gho_secret_123");
     expect(JSON.stringify(me.body)).not.toContain(encrypted);
@@ -257,9 +269,10 @@ describe("Team GitHub repository linking API", () => {
     const team = mockTeamRecord({ members: ["student-1"] });
 
     mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
       id: "student-1",
       role: "STUDENT",
-      githubAccessTokenEncrypted: encrypted
+      githubAccessTokenEncrypted: encrypted,
     });
     mocks.teamFindUnique.mockResolvedValue(team);
 
@@ -271,9 +284,17 @@ describe("Team GitHub repository linking API", () => {
             html_url: "https://github.com/AcmeOrg/Capstone",
             default_branch: "main",
             private: true,
-            permissions: { admin: false, maintain: false, push: true, pull: true }
+            permissions: {
+              admin: false,
+              maintain: false,
+              push: true,
+              pull: true,
+            },
           }),
-          { status: 200, headers: { "x-oauth-scopes": "read:user, user:email, repo" } }
+          {
+            status: 200,
+            headers: { "x-oauth-scopes": "read:user, user:email, repo" },
+          },
         );
       }
       if (url === "https://api.github.com/repos/AcmeOrg/Capstone/readme") {
@@ -293,25 +314,25 @@ describe("Team GitHub repository linking API", () => {
       repoUrl: "https://github.com/AcmeOrg/Capstone",
       isPrivate: true,
       readmeSynced: true,
-      embeddingUpdated: true
+      embeddingUpdated: true,
     });
     expect(mocks.teamUpdate).toHaveBeenCalledWith({
       where: { id: "team-1" },
       data: {
         githubRepoUrl: "https://github.com/AcmeOrg/Capstone",
-        readmeContent: "# Capstone\nReal project README"
-      }
+        readmeContent: "# Capstone\nReal project README",
+      },
     });
     expect(mocks.analyzerPost).toHaveBeenCalledWith("/embed/readme", {
       team_id: "team-1",
       course_id: "course-1",
-      text: "# Capstone\nReal project README"
+      text: "# Capstone\nReal project README",
     });
   });
 
   it("denies an unauthorized student with 403", async () => {
     const app = buildApp();
-    mocks.userFindUnique.mockResolvedValue({ id: "outsider", role: "STUDENT" });
+    mocks.userFindUnique.mockResolvedValue({ tokenVersion: 0, id: "outsider", role: "STUDENT" });
     mocks.teamFindUnique.mockResolvedValue(mockTeamRecord({ members: [] }));
 
     const response = await request(app)
@@ -326,22 +347,34 @@ describe("Team GitHub repository linking API", () => {
   it("rejects students who only have read/pull permission on a repository", async () => {
     const app = buildApp();
     mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
       id: "student-1",
       role: "STUDENT",
-      githubAccessTokenEncrypted: encryptGitHubToken("gho_student_read_only")
+      githubAccessTokenEncrypted: encryptGitHubToken("gho_student_read_only"),
     });
-    mocks.teamFindUnique.mockResolvedValue(mockTeamRecord({ members: ["student-1"] }));
+    mocks.teamFindUnique.mockResolvedValue(
+      mockTeamRecord({ members: ["student-1"] }),
+    );
 
-    globalThis.fetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          html_url: "https://github.com/facebook/react",
-          default_branch: "main",
-          private: false,
-          permissions: { admin: false, maintain: false, push: false, pull: true }
-        }),
-        { status: 200, headers: { "x-oauth-scopes": "read:user, user:email, repo" } }
-      )
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            html_url: "https://github.com/facebook/react",
+            default_branch: "main",
+            private: false,
+            permissions: {
+              admin: false,
+              maintain: false,
+              push: false,
+              pull: true,
+            },
+          }),
+          {
+            status: 200,
+            headers: { "x-oauth-scopes": "read:user, user:email, repo" },
+          },
+        ),
     ) as typeof fetch;
 
     const response = await request(app)
@@ -357,11 +390,14 @@ describe("Team GitHub repository linking API", () => {
   it("allows authorized course faculty to link a repository with pull permission", async () => {
     const app = buildApp();
     mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
       id: "faculty-owner",
       role: "FACULTY",
-      githubAccessTokenEncrypted: encryptGitHubToken("gho_faculty_pull")
+      githubAccessTokenEncrypted: encryptGitHubToken("gho_faculty_pull"),
     });
-    mocks.teamFindUnique.mockResolvedValue(mockTeamRecord({ ownerId: "faculty-owner", members: [] }));
+    mocks.teamFindUnique.mockResolvedValue(
+      mockTeamRecord({ ownerId: "faculty-owner", members: [] }),
+    );
 
     globalThis.fetch = vi.fn(async (input) => {
       const url = String(input);
@@ -371,9 +407,17 @@ describe("Team GitHub repository linking API", () => {
             html_url: "https://github.com/StudentOrg/App",
             default_branch: "main",
             private: true,
-            permissions: { admin: false, maintain: false, push: false, pull: true }
+            permissions: {
+              admin: false,
+              maintain: false,
+              push: false,
+              pull: true,
+            },
           }),
-          { status: 200, headers: { "x-oauth-scopes": "read:user, user:email, repo" } }
+          {
+            status: 200,
+            headers: { "x-oauth-scopes": "read:user, user:email, repo" },
+          },
         );
       }
       return new Response("Not found", { status: 404 });
@@ -391,11 +435,14 @@ describe("Team GitHub repository linking API", () => {
   it("prompts for GitHub reauthorization when stored token or repo scope is missing", async () => {
     const app = buildApp();
     mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
       id: "student-1",
       role: "STUDENT",
-      githubAccessTokenEncrypted: null
+      githubAccessTokenEncrypted: null,
     });
-    mocks.teamFindUnique.mockResolvedValue(mockTeamRecord({ members: ["student-1"] }));
+    mocks.teamFindUnique.mockResolvedValue(
+      mockTeamRecord({ members: ["student-1"] }),
+    );
 
     const response = await request(app)
       .patch("/teams/team-1/repository")
@@ -405,18 +452,21 @@ describe("Team GitHub repository linking API", () => {
     expect(response.status).toBe(403);
     expect(response.body).toMatchObject({
       code: "GITHUB_REAUTH_REQUIRED",
-      reauthRequired: true
+      reauthRequired: true,
     });
   });
 
   it("rejects duplicate repository assignment to another team (409 Conflict)", async () => {
     const app = buildApp();
     mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
       id: "student-1",
       role: "STUDENT",
-      githubAccessTokenEncrypted: encryptGitHubToken("gho_student_token")
+      githubAccessTokenEncrypted: encryptGitHubToken("gho_student_token"),
     });
-    mocks.teamFindUnique.mockResolvedValue(mockTeamRecord({ members: ["student-1"] }));
+    mocks.teamFindUnique.mockResolvedValue(
+      mockTeamRecord({ members: ["student-1"] }),
+    );
     mocks.teamFindFirst.mockResolvedValue({ id: "team-other" });
 
     globalThis.fetch = vi.fn(async (input) => {
@@ -428,9 +478,9 @@ describe("Team GitHub repository linking API", () => {
           html_url: "https://github.com/AcmeOrg/SharedRepo",
           default_branch: "main",
           private: false,
-          permissions: { push: true }
+          permissions: { push: true },
         }),
-        { status: 200, headers: { "x-oauth-scopes": "repo" } }
+        { status: 200, headers: { "x-oauth-scopes": "repo" } },
       );
     }) as typeof fetch;
 
@@ -448,8 +498,8 @@ describe("Team GitHub repository linking API", () => {
     mocks.teamUpdate.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError("Unique constraint", {
         code: "P2002",
-        clientVersion: "6.5.0"
-      })
+        clientVersion: "6.5.0",
+      }),
     );
     const raceResponse = await request(app)
       .patch("/teams/team-1/repository")
@@ -463,15 +513,16 @@ describe("Team GitHub repository linking API", () => {
   it("preserves ContributionEvent history and clears stale README/embeddings when disconnecting or switching repos", async () => {
     const app = buildApp();
     mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
       id: "student-1",
       role: "STUDENT",
-      githubAccessTokenEncrypted: encryptGitHubToken("gho_student_token")
+      githubAccessTokenEncrypted: encryptGitHubToken("gho_student_token"),
     });
     mocks.teamFindUnique.mockResolvedValue(
       mockTeamRecord({
         members: ["student-1"],
-        githubRepoUrl: "https://github.com/AcmeOrg/OldRepo"
-      })
+        githubRepoUrl: "https://github.com/AcmeOrg/OldRepo",
+      }),
     );
 
     const disconnect = await request(app)
@@ -483,10 +534,10 @@ describe("Team GitHub repository linking API", () => {
     expect(disconnect.body.repoUrl).toBeNull();
     expect(mocks.teamUpdate).toHaveBeenCalledWith({
       where: { id: "team-1" },
-      data: { githubRepoUrl: null, readmeContent: null }
+      data: { githubRepoUrl: null, readmeContent: null },
     });
     expect(mocks.readmeEmbeddingDeleteMany).toHaveBeenCalledWith({
-      where: { teamId: "team-1" }
+      where: { teamId: "team-1" },
     });
     expect(mocks.contributionEventDeleteMany).not.toHaveBeenCalled();
   });
@@ -496,8 +547,14 @@ describe("Team GitHub repository linking API", () => {
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as typeof fetch;
 
-    mocks.userFindUnique.mockResolvedValue({ id: "student-1", role: "STUDENT" });
-    mocks.teamFindUnique.mockResolvedValue(mockTeamRecord({ members: ["student-1"] }));
+    mocks.userFindUnique.mockResolvedValue({
+      tokenVersion: 0,
+      id: "student-1",
+      role: "STUDENT",
+    });
+    mocks.teamFindUnique.mockResolvedValue(
+      mockTeamRecord({ members: ["student-1"] }),
+    );
 
     const response = await request(app)
       .patch("/teams/team-1/repository")
@@ -512,14 +569,22 @@ describe("Team GitHub repository linking API", () => {
 
 describe("Webhook processing with linked canonical repository URL", () => {
   it("matches team case-insensitively, records contribution AST score, and syncs README", async () => {
-    mocks.teamFindFirst.mockResolvedValue({ id: "team-1", courseId: "course-1" });
-    mocks.userFindUnique.mockResolvedValue({ id: "student-1" });
+    mocks.teamFindFirst.mockResolvedValue({
+      id: "team-1",
+      courseId: "course-1",
+    });
+    mocks.teamMemberFindFirst.mockResolvedValue({ userId: "student-1" });
     mocks.analyzerPost.mockImplementation(async (path: string) => {
       if (path === "/analyze/diff") {
         return {
           score: 5.5,
-          breakdown: { functions: 1, controlFlow: 1, typesClasses: 0, importsHandlers: 0 },
-          anomalyFlags: []
+          breakdown: {
+            functions: 1,
+            controlFlow: 1,
+            typesClasses: 0,
+            importsHandlers: 0,
+          },
+          anomalyFlags: [],
         };
       }
       return { status: "ok" };
@@ -530,16 +595,23 @@ describe("Webhook processing with linked canonical repository URL", () => {
       if (url.includes("/compare/")) {
         return new Response(
           JSON.stringify({
-            files: [{ filename: "src/app.ts", status: "modified", additions: 12 }],
-            commits: [{ sha: "b".repeat(40) }]
+            files: [
+              { filename: "src/app.ts", status: "modified", additions: 12 },
+            ],
+            commits: [{ sha: "b".repeat(40) }],
           }),
-          { status: 200 }
+          { status: 200 },
         );
       }
-      if (url.includes("raw.githubusercontent.com") && url.endsWith("README.md")) {
+      if (
+        url.includes("raw.githubusercontent.com") &&
+        url.endsWith("README.md")
+      ) {
         return new Response("# Updated README", { status: 200 });
       }
-      return new Response("export function demo() { if (true) return 1; }", { status: 200 });
+      return new Response("export function demo() { if (true) return 1; }", {
+        status: 200,
+      });
     }) as typeof fetch;
 
     await processGitHubEvent({
@@ -556,13 +628,18 @@ describe("Webhook processing with linked canonical repository URL", () => {
         readmeRemoved: false,
         beforeSha: "a".repeat(40),
         afterSha: "b".repeat(40),
-        commitCount: 1
-      }
+        commitCount: 1,
+      },
     } as never);
 
     expect(mocks.teamFindFirst).toHaveBeenCalledWith({
-      where: { githubRepoUrl: { equals: "https://github.com/acmeorg/capstone", mode: "insensitive" } },
-      select: { id: true, courseId: true }
+      where: {
+        githubRepoUrl: {
+          equals: "https://github.com/acmeorg/capstone",
+          mode: "insensitive",
+        },
+      },
+      select: { id: true, courseId: true },
     });
     expect(mocks.contributionEventCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -570,17 +647,17 @@ describe("Webhook processing with linked canonical repository URL", () => {
         userId: "student-1",
         eventType: "push",
         externalId: "delivery-123",
-        astScore: 5.5
-      })
+        astScore: 5.5,
+      }),
     });
     expect(mocks.teamUpdate).toHaveBeenCalledWith({
       where: { id: "team-1" },
-      data: { readmeContent: "# Updated README" }
+      data: { readmeContent: "# Updated README" },
     });
     expect(mocks.analyzerPost).toHaveBeenCalledWith("/embed/readme", {
       team_id: "team-1",
       course_id: "course-1",
-      text: "# Updated README"
+      text: "# Updated README",
     });
   });
 });

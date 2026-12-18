@@ -1,7 +1,7 @@
 import { GlobalCourseView } from "../../../../components/global-course-view";
 
 export default async function GlobalCoursePage({
-  params
+  params,
 }: {
   params: Promise<{ courseId: string }>;
 }) {

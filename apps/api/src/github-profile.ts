@@ -1,4 +1,7 @@
-export function resolveGitHubAvatarUrl(githubId: string, avatarUrl: string | null): string | null {
+export function resolveGitHubAvatarUrl(
+  githubId: string,
+  avatarUrl: string | null,
+): string | null {
   if (avatarUrl) {
     return avatarUrl;
   }

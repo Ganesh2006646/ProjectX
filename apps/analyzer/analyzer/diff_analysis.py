@@ -39,9 +39,29 @@ IGNORED_DIRECTORIES = {
     "vendor",
 }
 BINARY_EXTENSIONS = {
-    ".7z", ".a", ".class", ".dll", ".dylib", ".exe", ".gif", ".gz",
-    ".ico", ".jar", ".jpeg", ".jpg", ".mp3", ".mp4", ".o", ".pdf",
-    ".png", ".so", ".tar", ".ttf", ".woff", ".woff2", ".zip",
+    ".7z",
+    ".a",
+    ".class",
+    ".dll",
+    ".dylib",
+    ".exe",
+    ".gif",
+    ".gz",
+    ".ico",
+    ".jar",
+    ".jpeg",
+    ".jpg",
+    ".mp3",
+    ".mp4",
+    ".o",
+    ".pdf",
+    ".png",
+    ".so",
+    ".tar",
+    ".ttf",
+    ".woff",
+    ".woff2",
+    ".zip",
 }
 
 # Score points per newly added syntax construct.
@@ -92,9 +112,14 @@ IMPORT_NODES = {
     "using_declaration",
 }
 HANDLER_MARKERS = (
-    re.compile(r"@\s*(?:\w+\.)?(?:get|post|put|patch|delete|route|api_route)\s*\(", re.I),
+    re.compile(
+        r"@\s*(?:\w+\.)?(?:get|post|put|patch|delete|route|api_route)\s*\(", re.I
+    ),
     re.compile(r"@\s*(?:Get|Post|Put|Patch|Delete|Request)Mapping\b"),
-    re.compile(r"\b(?:app|router|server|fastify|api)\s*\.\s*(?:get|post|put|patch|delete|use|route)\s*\(", re.I),
+    re.compile(
+        r"\b(?:app|router|server|fastify|api)\s*\.\s*(?:get|post|put|patch|delete|use|route)\s*\(",
+        re.I,
+    ),
 )
 
 
@@ -106,7 +131,9 @@ class ParsedSource:
 
 
 def language_for_path(path: str) -> str | None:
-    return SUPPORTED_LANGUAGES.get(PurePosixPath(path.replace("\\", "/")).suffix.lower())
+    return SUPPORTED_LANGUAGES.get(
+        PurePosixPath(path.replace("\\", "/")).suffix.lower()
+    )
 
 
 def is_ignored_path(path: str) -> bool:
@@ -124,7 +151,9 @@ def is_ignored_path(path: str) -> bool:
 
 
 def _is_binary(text: str) -> bool:
-    return "\x00" in text or sum(ord(char) < 9 or 13 < ord(char) < 32 for char in text) > max(2, len(text) // 100)
+    return "\x00" in text or sum(
+        ord(char) < 9 or 13 < ord(char) < 32 for char in text
+    ) > max(2, len(text) // 100)
 
 
 def _walk(node: Any):
@@ -186,7 +215,9 @@ def _handler_count(root: Any, source: bytes) -> int:
         for _ in range(6):
             if ancestor is None:
                 break
-            text = source[ancestor.start_byte : ancestor.end_byte].decode("utf-8", errors="replace")
+            text = source[ancestor.start_byte : ancestor.end_byte].decode(
+                "utf-8", errors="replace"
+            )
             if any(marker.search(text) for marker in HANDLER_MARKERS):
                 count += 1
                 break
@@ -254,21 +285,37 @@ def analyze_changes(
         added = change.get("additions")
         total_additions += max(
             0,
-            added if added is not None else len(after_text.splitlines()) - len(before_text.splitlines()),
+            added
+            if added is not None
+            else len(after_text.splitlines()) - len(before_text.splitlines()),
         )
         before = parse_source(path, before_text)
         after = parse_source(path, after_text)
         if before is None or after is None or before.tokens == after.tokens:
             continue
         for category in SCORE_WEIGHTS:
-            breakdown[category] += max(0, after.counts[category] - before.counts[category])
+            breakdown[category] += max(
+                0, after.counts[category] - before.counts[category]
+            )
         token_additions += _added_tokens(before.tokens, after.tokens)
 
-    score = round(sum(breakdown[key] * weight for key, weight in SCORE_WEIGHTS.items()), 2)
+    score = round(
+        sum(breakdown[key] * weight for key, weight in SCORE_WEIGHTS.items()), 2
+    )
     flags: list[str] = []
-    if total_additions >= 40 and score <= 1.0 and token_additions / max(total_additions, 1) < 0.2:
+    if (
+        total_additions >= 40
+        and score <= 1.0
+        and token_additions / max(total_additions, 1) < 0.2
+    ):
         flags.append("PADDING_INFLATION")
-    if late_commit and commit_count is not None and commit_count > 1 and total_additions >= 250 and score >= 25:
+    if (
+        late_commit
+        and commit_count is not None
+        and commit_count > 1
+        and total_additions >= 250
+        and score >= 25
+    ):
         flags.append("BULK_DUMP")
     if total_additions > 0 and recent_zero_progress_count >= 3 and score == 0:
         flags.append("LOW_SIGNAL_CHURN")

@@ -65,7 +65,9 @@ def winnow(tokens: tuple[str, ...]) -> set[int]:
     return fingerprints
 
 
-def _side_fingerprints(files: list[dict[str, str]]) -> tuple[set[int], dict[str, set[int]]]:
+def _side_fingerprints(
+    files: list[dict[str, str]],
+) -> tuple[set[int], dict[str, set[int]]]:
     all_fingerprints: set[int] = set()
     by_path: dict[str, set[int]] = {}
     for item in files:
@@ -78,7 +80,9 @@ def _side_fingerprints(files: list[dict[str, str]]) -> tuple[set[int], dict[str,
     return all_fingerprints, by_path
 
 
-def compare_files(files_a: list[dict[str, str]], files_b: list[dict[str, str]]) -> dict[str, Any]:
+def compare_files(
+    files_a: list[dict[str, str]], files_b: list[dict[str, str]]
+) -> dict[str, Any]:
     all_a, by_path_a = _side_fingerprints(files_a)
     all_b, by_path_b = _side_fingerprints(files_b)
     matched = all_a & all_b

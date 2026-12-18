@@ -3,7 +3,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function stringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
 }
 
 /**
@@ -17,7 +19,10 @@ export function isReadmePath(filePath: string): boolean {
   return /^readme(?:\.(?:md|markdown|txt|rst))?$/i.test(trimmed);
 }
 
-export function getReadmeChanges(commits: unknown): { changed: boolean; removed: boolean } {
+export function getReadmeChanges(commits: unknown): {
+  changed: boolean;
+  removed: boolean;
+} {
   if (!Array.isArray(commits)) {
     return { changed: false, removed: false };
   }
@@ -28,7 +33,10 @@ export function getReadmeChanges(commits: unknown): { changed: boolean; removed:
     if (!isRecord(commit)) {
       continue;
     }
-    const addedOrModified = [...stringArray(commit.added), ...stringArray(commit.modified)];
+    const addedOrModified = [
+      ...stringArray(commit.added),
+      ...stringArray(commit.modified),
+    ];
     if (addedOrModified.some(isReadmePath)) {
       changed = true;
       removed = false;
@@ -51,7 +59,10 @@ export function getReadmeFilePath(commits: unknown): string | null {
     if (!isRecord(commit)) {
       continue;
     }
-    for (const filePath of [...stringArray(commit.added), ...stringArray(commit.modified)]) {
+    for (const filePath of [
+      ...stringArray(commit.added),
+      ...stringArray(commit.modified),
+    ]) {
       if (isReadmePath(filePath)) {
         latestPath = filePath.trim();
       }

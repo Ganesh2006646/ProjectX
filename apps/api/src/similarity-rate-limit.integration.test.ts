@@ -2,11 +2,19 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import Redis from "ioredis";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createSimilarityRunLimiter } from "./similarity-rate-limit";
 
 vi.mock("./redis-client", () => ({
-  redisConnection: { status: "end" }
+  redisConnection: { status: "end" },
 }));
 
 const redisTestUrl = process.env.REDIS_TEST_URL;
@@ -22,7 +30,8 @@ function createTestApp(redis: Redis, userId: string): express.Express {
       next();
     },
     createSimilarityRunLimiter(redis),
-    (req, res) => res.status(200).json({ courseId: req.params.courseId, reports: [] })
+    (req, res) =>
+      res.status(200).json({ courseId: req.params.courseId, reports: [] }),
   );
   return app;
 }
@@ -47,13 +56,15 @@ describeRedis("similarity rate limit with real Redis", () => {
     if (!redisTestUrl) return;
     const { hostname } = new URL(redisTestUrl);
     if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(hostname)) {
-      throw new Error("REDIS_TEST_URL must use a loopback host to protect non-test Redis data");
+      throw new Error(
+        "REDIS_TEST_URL must use a loopback host to protect non-test Redis data",
+      );
     }
 
     const options = {
       connectTimeout: 1000,
       maxRetriesPerRequest: 1,
-      retryStrategy: () => null
+      retryStrategy: () => null,
     };
     redisA = new Redis(redisTestUrl, options);
     redisB = new Redis(redisTestUrl, options);
@@ -73,7 +84,8 @@ describeRedis("similarity rate limit with real Redis", () => {
   });
 
   it("shares a user's course counter across independent limiter instances", async () => {
-    if (!redisA || !redisB) throw new Error("Redis clients were not initialized");
+    if (!redisA || !redisB)
+      throw new Error("Redis clients were not initialized");
     const { userId, courseId, key } = testTarget();
     testKeys.add(key);
     testKeys.add(rateLimitKey(`${userId}-other`, courseId));
@@ -81,9 +93,15 @@ describeRedis("similarity rate limit with real Redis", () => {
     const appB = createTestApp(redisB, userId);
     const otherUserApp = createTestApp(redisB, `${userId}-other`);
 
-    const first = await request(appA).post(`/courses/${courseId}/global/similarity/run`);
-    const second = await request(appB).post(`/courses/${courseId}/global/similarity/run`);
-    const otherUser = await request(otherUserApp).post(`/courses/${courseId}/global/similarity/run`);
+    const first = await request(appA).post(
+      `/courses/${courseId}/global/similarity/run`,
+    );
+    const second = await request(appB).post(
+      `/courses/${courseId}/global/similarity/run`,
+    );
+    const otherUser = await request(otherUserApp).post(
+      `/courses/${courseId}/global/similarity/run`,
+    );
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(429);
@@ -91,7 +109,8 @@ describeRedis("similarity rate limit with real Redis", () => {
   });
 
   it("allows only one of concurrent requests across independent API instances", async () => {
-    if (!redisA || !redisB) throw new Error("Redis clients were not initialized");
+    if (!redisA || !redisB)
+      throw new Error("Redis clients were not initialized");
     const { userId, courseId, key } = testTarget();
     testKeys.add(key);
     const appA = createTestApp(redisA, userId);
@@ -99,8 +118,10 @@ describeRedis("similarity rate limit with real Redis", () => {
 
     const responses = await Promise.all(
       Array.from({ length: 20 }, (_value, index) =>
-        request(index % 2 === 0 ? appA : appB).post(`/courses/${courseId}/global/similarity/run`)
-      )
+        request(index % 2 === 0 ? appA : appB).post(
+          `/courses/${courseId}/global/similarity/run`,
+        ),
+      ),
     );
 
     expect(responses.filter(({ status }) => status === 200)).toHaveLength(1);
@@ -108,13 +129,16 @@ describeRedis("similarity rate limit with real Redis", () => {
   });
 
   it("sets a Redis expiry and allows a new request after the key expires", async () => {
-    if (!redisA || !redisB) throw new Error("Redis clients were not initialized");
+    if (!redisA || !redisB)
+      throw new Error("Redis clients were not initialized");
     const { userId, courseId, key } = testTarget();
     testKeys.add(key);
     const appA = createTestApp(redisA, userId);
     const appB = createTestApp(redisB, userId);
 
-    const first = await request(appA).post(`/courses/${courseId}/global/similarity/run`);
+    const first = await request(appA).post(
+      `/courses/${courseId}/global/similarity/run`,
+    );
     const initialTtl = await redisA.pttl(key);
     expect(first.status).toBe(200);
     expect(initialTtl).toBeGreaterThan(0);
@@ -122,7 +146,9 @@ describeRedis("similarity rate limit with real Redis", () => {
 
     await redisA.pexpire(key, 40);
     await new Promise((resolve) => setTimeout(resolve, 80));
-    const afterExpiry = await request(appB).post(`/courses/${courseId}/global/similarity/run`);
+    const afterExpiry = await request(appB).post(
+      `/courses/${courseId}/global/similarity/run`,
+    );
     expect(afterExpiry.status).toBe(200);
   });
 
@@ -134,15 +160,19 @@ describeRedis("similarity rate limit with real Redis", () => {
       lazyConnect: true,
       connectTimeout: 1000,
       maxRetriesPerRequest: 1,
-      retryStrategy: () => null
+      retryStrategy: () => null,
     });
     try {
       const app = createTestApp(disconnectedClient, userId);
-      const unavailable = await request(app).post(`/courses/${courseId}/global/similarity/run`);
+      const unavailable = await request(app).post(
+        `/courses/${courseId}/global/similarity/run`,
+      );
       expect(unavailable.status).toBe(503);
 
       await disconnectedClient.connect();
-      const recovered = await request(app).post(`/courses/${courseId}/global/similarity/run`);
+      const recovered = await request(app).post(
+        `/courses/${courseId}/global/similarity/run`,
+      );
       expect(recovered.status).toBe(200);
     } finally {
       disconnectedClient.disconnect();

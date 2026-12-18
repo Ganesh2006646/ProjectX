@@ -34,6 +34,7 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql://projectx:${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}@postgres:5432/projectx?schema=public
+      DIRECT_URL: postgresql://projectx:${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}@postgres:5432/projectx?schema=public
       REDIS_URL: redis://redis:6379
       ANALYZER_URL: http://analyzer:8000
       WEB_ORIGIN: http://localhost:3000
@@ -62,11 +63,18 @@ services:
       dockerfile: apps/analyzer/Dockerfile
     environment:
       DATABASE_URL: postgresql://projectx:${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}@postgres:5432/projectx
+      ANALYZER_API_KEY: ${ANALYZER_API_KEY:-}
       REDIS_URL: redis://redis:6379
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)",
+        ]
       interval: 10s
       timeout: 3s
       retries: 12

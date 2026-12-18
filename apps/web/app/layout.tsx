@@ -5,13 +5,18 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ProjectX — Build Together",
-  description: "Course collaboration, team workspaces, and evidence-backed project evaluation."
+  description:
+    "Course collaboration, team workspaces, and evidence-backed project evaluation.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body><ThemeProvider>{children}</ThemeProvider></body>
+      <body>
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

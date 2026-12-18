@@ -1,7 +1,7 @@
 export function formTeams<T>(
   members: T[],
   teamSize: number,
-  random: () => number = Math.random
+  random: () => number = Math.random,
 ): T[][] {
   if (!Number.isInteger(teamSize) || teamSize < 1) {
     throw new Error("teamSize must be a positive integer");
@@ -10,7 +10,10 @@ export function formTeams<T>(
   const shuffled = [...members];
   for (let index = shuffled.length - 1; index > 0; index--) {
     const swapIndex = Math.floor(random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    [shuffled[index], shuffled[swapIndex]] = [
+      shuffled[swapIndex],
+      shuffled[index],
+    ];
   }
 
   const teams: T[][] = [];

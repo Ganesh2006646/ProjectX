@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -10,13 +11,27 @@ from typing import Any
 from uuid import uuid4
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .diff_analysis import analyze_changes
+from .embeddings import DIMENSIONS, VERSION as LIGHTWEIGHT_VERSION, lightweight_embedding
 from .winnowing import compare_files, validate_files
 
 app = FastAPI(title="ProjectX Analyzer")
+
+
+@app.middleware("http")
+async def require_internal_key(request: Request, call_next):
+    if request.method != "GET" or request.url.path != "/health":
+        expected = os.environ.get("ANALYZER_API_KEY", "").strip()
+        if not expected:
+            return JSONResponse({"detail": "Analyzer authentication is unavailable"}, status_code=503)
+        supplied = request.headers.get("X-Analyzer-Api-Key", "")
+        if not hmac.compare_digest(expected.encode(), supplied.encode()):
+            return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    return await call_next(request)
 
 MAX_CHANGES = 500
 MAX_CHANGE_CHARS = 500_000
@@ -29,13 +44,13 @@ MAX_AI_JSON_DEPTH = 12
 MAX_AUTHORED_FILES = 50
 MAX_AUTHORED_FILE_DIFF_CHARS = 50_000
 MAX_VIVA_CONTEXT_CHARS = 500_000
-EMBEDDING_DIMENSION = 384
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 logger = logging.getLogger(__name__)
 
 _embedding_model: Any | None = None
 _embedding_model_lock = threading.Lock()
+_encoding_lock = threading.Lock()
 
 
 class Change(BaseModel):
@@ -59,7 +74,9 @@ class DiffRequest(BaseModel):
     def enforce_total_content_bound(self) -> "DiffRequest":
         total = sum(len(change.before) + len(change.after) for change in self.changes)
         if total > MAX_DIFF_TOTAL_CHARS:
-            raise ValueError(f"Combined diff content exceeds {MAX_DIFF_TOTAL_CHARS} characters")
+            raise ValueError(
+                f"Combined diff content exceeds {MAX_DIFF_TOTAL_CHARS} characters"
+            )
         return self
 
 
@@ -89,13 +106,17 @@ class SimilarityRequest(BaseModel):
         for files in (self.filesA, self.filesB):
             total = sum(len(item.content) for item in files)
             if total > 4_000_000:
-                raise ValueError("Combined file content per side exceeds 4000000 characters")
+                raise ValueError(
+                    "Combined file content per side exceeds 4000000 characters"
+                )
         return self
 
 
 def _validate_bounded_json(value: Any, label: str, max_chars: int) -> None:
     try:
-        serialized = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        serialized = json.dumps(
+            value, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        )
     except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError(f"{label} must contain valid JSON data") from exc
     if len(serialized) > max_chars:
@@ -129,11 +150,15 @@ class VaporwareAuditRequest(BaseModel):
     def enforce_context_bounds(self) -> "VaporwareAuditRequest":
         _validate_bounded_json(self.astInventory, "astInventory", MAX_AI_CONTEXT_CHARS)
         _validate_bounded_json(self.fileTree, "fileTree", MAX_AI_CONTEXT_CHARS)
-        total = len(self.readmeText) + len(json.dumps(self.astInventory, ensure_ascii=False)) + len(
-            json.dumps(self.fileTree, ensure_ascii=False)
+        total = (
+            len(self.readmeText)
+            + len(json.dumps(self.astInventory, ensure_ascii=False))
+            + len(json.dumps(self.fileTree, ensure_ascii=False))
         )
         if total > MAX_AI_CONTEXT_CHARS:
-            raise ValueError(f"Combined audit context exceeds {MAX_AI_CONTEXT_CHARS} characters")
+            raise ValueError(
+                f"Combined audit context exceeds {MAX_AI_CONTEXT_CHARS} characters"
+            )
         return self
 
 
@@ -153,11 +178,15 @@ class VivaQuestionsRequest(BaseModel):
 
     @model_validator(mode="after")
     def enforce_context_bounds(self) -> "VivaQuestionsRequest":
-        total = len(self.studentName) + len(self.astSummary) + sum(
-            len(item.path) + len(item.diff) for item in self.authoredFiles
+        total = (
+            len(self.studentName)
+            + len(self.astSummary)
+            + sum(len(item.path) + len(item.diff) for item in self.authoredFiles)
         )
         if total > MAX_VIVA_CONTEXT_CHARS:
-            raise ValueError(f"Combined viva context exceeds {MAX_VIVA_CONTEXT_CHARS} characters")
+            raise ValueError(
+                f"Combined viva context exceeds {MAX_VIVA_CONTEXT_CHARS} characters"
+            )
         return self
 
 
@@ -213,7 +242,10 @@ def _get_embedding_model() -> Any:
 
 
 def _gemini_model() -> str:
-    return os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+    return (
+        os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip()
+        or DEFAULT_GEMINI_MODEL
+    )
 
 
 def _generate_gemini_response(output_model: type[BaseModel], prompt: str) -> BaseModel:
@@ -250,10 +282,12 @@ def _mock_audit(request: VaporwareAuditRequest) -> VaporwareAuditOutput:
         candidate = candidate[:1000]
         normalized = candidate.casefold()
         if candidate and normalized not in seen:
-            claims.append(Claim(
-                claim=candidate,
-                evidence="Mock fallback only; this claim was not verified because GEMINI_API_KEY is not configured.",
-            ))
+            claims.append(
+                Claim(
+                    claim=candidate,
+                    evidence="Mock fallback only; this claim was not verified because GEMINI_API_KEY is not configured.",
+                )
+            )
             seen.add(normalized)
         if len(claims) == 10:
             break
@@ -274,22 +308,28 @@ def _mock_viva(request: VivaQuestionsRequest) -> VivaQuestionsOutput:
     )
     questions = []
     for index, template in enumerate(templates):
-        item = request.authoredFiles[index % len(request.authoredFiles)] if request.authoredFiles else None
+        item = (
+            request.authoredFiles[index % len(request.authoredFiles)]
+            if request.authoredFiles
+            else None
+        )
         path = item.path if item else "the repository"
-        questions.append(VivaQuestion(
-            question=template.format(path=path),
-            expectedAnswer=(
-                "Describe the intent and behavior shown in the submitted context. This mock "
-                "fallback does not infer or verify the answer."
-            ),
-            difficulty=("easy", "medium", "medium", "hard")[index],
-            fileRef=item.path if item else None,
-            reasoning=(
-                "Deterministic mock fallback; this question is grounded in the submitted file path."
-                if item else
-                "Deterministic mock fallback; no authored file diffs were submitted."
-            ),
-        ))
+        questions.append(
+            VivaQuestion(
+                question=template.format(path=path),
+                expectedAnswer=(
+                    "Describe the intent and behavior shown in the submitted context. This mock "
+                    "fallback does not infer or verify the answer."
+                ),
+                difficulty=("easy", "medium", "medium", "hard")[index],
+                fileRef=item.path if item else None,
+                reasoning=(
+                    "Deterministic mock fallback; this question is grounded in the submitted file path."
+                    if item
+                    else "Deterministic mock fallback; no authored file diffs were submitted."
+                ),
+            )
+        )
     return VivaQuestionsOutput(questions=questions)
 
 
@@ -333,36 +373,69 @@ def analyze_diff(request: DiffRequest) -> dict[str, Any]:
 
 @app.post("/embed/readme")
 def embed_readme(request: ReadmeRequest) -> dict[str, str]:
-    digest = hashlib.sha256(request.text.encode("utf-8")).hexdigest()
+    local_enabled = os.environ.get("ENABLE_LOCAL_EMBEDDINGS", "false").lower() == "true"
+    model_version = MODEL_NAME if local_enabled else LIGHTWEIGHT_VERSION
+    digest = hashlib.sha256(f"{model_version}\n{request.text}".encode("utf-8")).hexdigest()
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        raise HTTPException(status_code=503, detail="README embedding storage is unavailable")
     try:
-        model = _get_embedding_model()
-        raw_embedding = model.encode(request.text, convert_to_numpy=True)
-        embedding = raw_embedding.tolist()
-        if len(embedding) != EMBEDDING_DIMENSION:
-            raise ValueError("Embedding model returned an unexpected dimension")
-        vector = "[" + ",".join(format(float(value), ".9g") for value in embedding) + "]"
+        with psycopg.connect(database_url, connect_timeout=5) as connection:
+            team = connection.execute(
+                '''SELECT e."contentHash", t."readmeContent" = %s FROM "Team" t
+                   LEFT JOIN "ReadmeEmbedding" e ON e."teamId" = t.id AND e."courseId" = t."courseId"
+                   WHERE t.id = %s AND t."courseId" = %s''',
+                (request.text, request.team_id, request.course_id),
+            ).fetchone()
+        if team is None:
+            raise HTTPException(status_code=404, detail="Team does not belong to this course")
+        if not team[1]:
+            raise HTTPException(status_code=409, detail="README changed before embedding")
+        if team[0] == digest:
+            return {"status": "ok", "contentHash": digest}
 
-        database_url = os.environ.get("DATABASE_URL")
-        if not database_url:
-            raise RuntimeError("DATABASE_URL is not configured")
-        with psycopg.connect(database_url) as connection:
+        if not _encoding_lock.acquire(timeout=10):
+            raise HTTPException(status_code=503, detail="README embedding is busy")
+        try:
+            embedding = (
+                _get_embedding_model().encode(request.text, convert_to_numpy=True).tolist()
+                if local_enabled else lightweight_embedding(request.text)
+            )
+        finally:
+            _encoding_lock.release()
+        if len(embedding) != DIMENSIONS:
+            raise ValueError("Embedding model returned an unexpected dimension")
+        vector = (
+            "[" + ",".join(format(float(value), ".9g") for value in embedding) + "]"
+        )
+
+        with psycopg.connect(database_url, connect_timeout=5) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    '''
+                    """
                     INSERT INTO "ReadmeEmbedding"
                         ("id", "teamId", "courseId", "contentHash", "embedding", "updatedAt")
-                    VALUES (%s, %s, %s, %s, %s::vector, CURRENT_TIMESTAMP)
+                    SELECT %s, t.id, t."courseId", %s, %s::vector, CURRENT_TIMESTAMP
+                    FROM "Team" t WHERE t.id = %s AND t."courseId" = %s AND t."readmeContent" = %s
                     ON CONFLICT ("teamId") DO UPDATE SET
                         "courseId" = EXCLUDED."courseId",
                         "contentHash" = EXCLUDED."contentHash",
                         "embedding" = EXCLUDED."embedding",
                         "updatedAt" = CURRENT_TIMESTAMP
-                    ''',
-                    (str(uuid4()), request.team_id, request.course_id, digest, vector),
+                    """,
+                    (str(uuid4()), digest, vector, request.team_id, request.course_id, request.text),
                 )
+                if cursor.rowcount == 0:
+                    raise HTTPException(status_code=409, detail="README changed during embedding")
     except psycopg.Error as exc:
         logger.exception("Could not upsert README embedding")
-        raise HTTPException(status_code=503, detail="README embedding storage is temporarily unavailable") from exc
+        raise HTTPException(
+            status_code=503,
+            detail="README embedding storage is temporarily unavailable",
+        ) from exc
+    except (ImportError, MemoryError, OSError, RuntimeError) as exc:
+        logger.exception("README embedding model unavailable")
+        raise HTTPException(status_code=503, detail="README embedding model is unavailable") from exc
     return {"status": "ok", "contentHash": digest}
 
 
@@ -383,7 +456,11 @@ def _is_unsupported_model_error(exc: Exception) -> bool:
     status_code = getattr(exc, "status_code", None)
     status = str(getattr(exc, "status", "")).upper()
     message = str(exc).lower()
-    if code in (400, 404) or status_code in (400, 404) or status in ("NOT_FOUND", "INVALID_ARGUMENT"):
+    if (
+        code in (400, 404)
+        or status_code in (400, 404)
+        or status in ("NOT_FOUND", "INVALID_ARGUMENT")
+    ):
         return "model" in message or status == "NOT_FOUND"
     return "unsupported" in message and "model" in message
 
@@ -399,7 +476,9 @@ def _run_gemini_task(
         return output, model
     except (ValidationError, ValueError, TypeError, json.JSONDecodeError) as exc:
         logger.warning("Gemini returned invalid %s output", task_label)
-        raise HTTPException(status_code=502, detail=f"Gemini returned an invalid {task_label} response") from exc
+        raise HTTPException(
+            status_code=502, detail=f"Gemini returned an invalid {task_label} response"
+        ) from exc
     except Exception as exc:
         if _is_unsupported_model_error(exc):
             logger.error("Gemini model configuration error for %s", task_label)
@@ -423,7 +502,9 @@ def vaporware_audit(request: VaporwareAuditRequest) -> VaporwareAuditResponse:
             modelUsed="mock-fallback",
         )
 
-    output, model = _run_gemini_task(VaporwareAuditOutput, _audit_prompt(request), "audit")
+    output, model = _run_gemini_task(
+        VaporwareAuditOutput, _audit_prompt(request), "audit"
+    )
     return VaporwareAuditResponse(**output.model_dump(), modelUsed=model)
 
 

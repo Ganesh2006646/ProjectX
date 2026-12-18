@@ -26,8 +26,12 @@ export function ContributionInsights({ teamId }: { teamId: string }) {
   useEffect(() => {
     let active = true;
     Promise.all([
-      apiFetch<{ heatmap: HeatmapDay[] }>(`/teams/${encodeURIComponent(teamId)}/heatmap?days=90`),
-      apiFetch<{ anomalies: Anomaly[] }>(`/teams/${encodeURIComponent(teamId)}/anomalies`)
+      apiFetch<{ heatmap: HeatmapDay[] }>(
+        `/teams/${encodeURIComponent(teamId)}/heatmap?days=90`,
+      ),
+      apiFetch<{ anomalies: Anomaly[] }>(
+        `/teams/${encodeURIComponent(teamId)}/anomalies`,
+      ),
     ])
       .then(([heatmapResult, anomalyResult]) => {
         if (active) {
@@ -38,7 +42,11 @@ export function ContributionInsights({ teamId }: { teamId: string }) {
       })
       .catch((cause: unknown) => {
         if (active) {
-          setError(cause instanceof Error ? cause.message : "Unable to load contribution insights");
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load contribution insights",
+          );
         }
       });
     return () => {
@@ -59,12 +67,23 @@ export function ContributionInsights({ teamId }: { teamId: string }) {
         </div>
         <span className="insightRange">90 days</span>
       </div>
-      {error && <p className="errorMessage" role="alert">{error}</p>}
+      {error && (
+        <p className="errorMessage" role="alert">
+          {error}
+        </p>
+      )}
       {!error && visibleDays.length === 0 && (
-        <p className="emptyState">No analyzed pushes yet. AST scores will appear after GitHub push events are processed.</p>
+        <p className="emptyState">
+          No analyzed pushes yet. AST scores will appear after GitHub push
+          events are processed.
+        </p>
       )}
       {visibleDays.length > 0 && (
-        <div className="heatmapGrid" role="list" aria-label="Daily AST-weighted contribution scores">
+        <div
+          className="heatmapGrid"
+          role="list"
+          aria-label="Daily AST-weighted contribution scores"
+        >
           {visibleDays.map((day) => (
             <div
               key={day.date}
@@ -72,8 +91,20 @@ export function ContributionInsights({ teamId }: { teamId: string }) {
               role="listitem"
               title={`${day.date}: score ${day.score.toFixed(1)} from ${day.count} push${day.count === 1 ? "" : "es"}`}
             >
-              <span>{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}</span>
-              <i style={{ opacity: Math.max(0.18, Math.min(1, day.score / maximumScore)) }} />
+              <span>
+                {new Date(`${day.date}T00:00:00Z`).toLocaleDateString(
+                  undefined,
+                  { month: "short", day: "numeric", timeZone: "UTC" },
+                )}
+              </span>
+              <i
+                style={{
+                  opacity: Math.max(
+                    0.18,
+                    Math.min(1, day.score / maximumScore),
+                  ),
+                }}
+              />
               <strong>{day.score.toFixed(1)}</strong>
             </div>
           ))}
@@ -89,18 +120,26 @@ export function ContributionInsights({ teamId }: { teamId: string }) {
         )}
         {visibleAnomalies.map((event) => (
           <div className="anomalyRow" key={event.id}>
-            <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleDateString()}</time>
+            <time dateTime={event.createdAt}>
+              {new Date(event.createdAt).toLocaleDateString()}
+            </time>
             <div>
               {event.anomalyFlags.map((flag) => (
-                <span className="anomalyBadge" key={flag}>{flag.replaceAll("_", " ")}</span>
+                <span className="anomalyBadge" key={flag}>
+                  {flag.replaceAll("_", " ")}
+                </span>
               ))}
             </div>
           </div>
         ))}
         {anomalies.length > visibleAnomalies.length && (
-          <p className="mutedText">Showing the latest {visibleAnomalies.length} flagged pushes.</p>
+          <p className="mutedText">
+            Showing the latest {visibleAnomalies.length} flagged pushes.
+          </p>
         )}
-        <p className="insightDisclaimer">Flags are automated review signals, not conclusions about intent.</p>
+        <p className="insightDisclaimer">
+          Flags are automated review signals, not conclusions about intent.
+        </p>
       </div>
     </section>
   );

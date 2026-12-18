@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+build/
+out/
+coverage/
+.venv/
+venv/
+__pycache__/
+package-lock.json
+pnpm-lock.yaml
+apps/api/prisma/migrations/
+.env
+.env.*

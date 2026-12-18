@@ -1,7 +1,7 @@
 import { TeamWorkspace } from "../../../../../components/team-workspace";
 
 export default async function PrivateTeamPage({
-  params
+  params,
 }: {
   params: Promise<{ courseId: string; teamId: string }>;
 }) {

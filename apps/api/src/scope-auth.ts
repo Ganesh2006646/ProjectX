@@ -12,24 +12,34 @@ type TeamAccessData = {
   members: Array<{ userId: string }>;
 };
 
-export function canAccessGlobalCourse(user: AuthUser, course: CourseAccessData): boolean {
-  return user.role === "ADMIN" ||
-    (["FACULTY", "INSTRUCTOR"].includes(user.role) && course.ownerId === user.id) ||
-    course.memberships.length > 0;
+export function canAccessGlobalCourse(
+  user: AuthUser,
+  course: CourseAccessData,
+): boolean {
+  return (
+    user.role === "ADMIN" ||
+    (["FACULTY", "INSTRUCTOR"].includes(user.role) &&
+      course.ownerId === user.id) ||
+    course.memberships.length > 0
+  );
 }
 
-export function canAccessPrivateTeam(user: AuthUser, team: TeamAccessData): boolean {
-  return user.role === "ADMIN" ||
+export function canAccessPrivateTeam(
+  user: AuthUser,
+  team: TeamAccessData,
+): boolean {
+  return (
+    user.role === "ADMIN" ||
     team.members.length > 0 ||
-    (["FACULTY", "INSTRUCTOR"].includes(user.role) && (
-      team.course.ownerId === user.id || team.course.memberships.length > 0
-    ));
+    (["FACULTY", "INSTRUCTOR"].includes(user.role) &&
+      (team.course.ownerId === user.id || team.course.memberships.length > 0))
+  );
 }
 
 export async function requireGlobalCourseScope(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> {
   const courseId = req.params.courseId;
   if (typeof courseId !== "string") {
@@ -43,8 +53,8 @@ export async function requireGlobalCourseScope(
       where: { id: courseId },
       select: {
         ownerId: true,
-        memberships: { where: { userId: user.id }, select: { userId: true } }
-      }
+        memberships: { where: { userId: user.id }, select: { userId: true } },
+      },
     });
     if (!course) {
       res.status(404).json({ error: "Course not found" });
@@ -52,7 +62,11 @@ export async function requireGlobalCourseScope(
     }
 
     if (!canAccessGlobalCourse(user, course)) {
-      res.status(403).json({ error: "You do not have access to this course's global scope" });
+      res
+        .status(403)
+        .json({
+          error: "You do not have access to this course's global scope",
+        });
       return;
     }
     next();
@@ -64,7 +78,7 @@ export async function requireGlobalCourseScope(
 export async function requirePrivateTeamScope(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): Promise<void> {
   const teamId = req.params.teamId;
   if (typeof teamId !== "string") {
@@ -81,11 +95,14 @@ export async function requirePrivateTeamScope(
         course: {
           select: {
             ownerId: true,
-            memberships: { where: { userId: user.id }, select: { userId: true } }
-          }
+            memberships: {
+              where: { userId: user.id },
+              select: { userId: true },
+            },
+          },
         },
-        members: { where: { userId: user.id }, select: { userId: true } }
-      }
+        members: { where: { userId: user.id }, select: { userId: true } },
+      },
     });
     if (!team) {
       res.status(404).json({ error: "Team not found" });
@@ -93,7 +110,9 @@ export async function requirePrivateTeamScope(
     }
 
     if (!canAccessPrivateTeam(user, team)) {
-      res.status(403).json({ error: "You do not have access to this private team" });
+      res
+        .status(403)
+        .json({ error: "You do not have access to this private team" });
       return;
     }
 

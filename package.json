@@ -8,13 +8,18 @@
     "dev": "concurrently \"npm run dev --workspace @projectx/api\" \"npm run dev --workspace @projectx/web\"",
     "build": "npm run build --workspace @projectx/api && npm run build --workspace @projectx/web",
     "test": "npm run test --workspace @projectx/api",
-    "test:e2e": "npx newman run tests/postman/projectx.postman_collection.json -e tests/postman/local.postman_environment.json"
+    "test:e2e": "playwright test",
+    "test:postman": "newman run tests/postman/projectx.postman_collection.json -e tests/postman/local.postman_environment.json"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "concurrently": "^9.1.2",
     "newman": "^6.2.3"
   },
   "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.2"
+    },
     "effect": "3.22.1",
     "flatted": "3.4.4",
     "handlebars": "4.7.10",

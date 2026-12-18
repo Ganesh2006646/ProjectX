@@ -46,14 +46,17 @@ async function collectAuthorizedTokenCandidates(options: {
       orderBy: { user: { updatedAt: "desc" } },
       select: {
         userId: true,
-        user: { select: { id: true, githubAccessTokenEncrypted: true } }
-      }
+        user: { select: { id: true, githubAccessTokenEncrypted: true } },
+      },
     });
     if (Array.isArray(members)) {
       for (const member of members) {
         authorizedUserIds.add(member.userId);
         if (member.user?.githubAccessTokenEncrypted) {
-          tokenByUserId.set(member.userId, member.user.githubAccessTokenEncrypted);
+          tokenByUserId.set(
+            member.userId,
+            member.user.githubAccessTokenEncrypted,
+          );
           orderedUserIds.push(member.userId);
         }
       }
@@ -61,10 +64,14 @@ async function collectAuthorizedTokenCandidates(options: {
   }
 
   let resolvedCourseId = options.courseId;
-  if (!resolvedCourseId && options.teamId && typeof prisma.team?.findUnique === "function") {
+  if (
+    !resolvedCourseId &&
+    options.teamId &&
+    typeof prisma.team?.findUnique === "function"
+  ) {
     const team = await prisma.team.findUnique({
       where: { id: options.teamId },
-      select: { courseId: true }
+      select: { courseId: true },
     });
     resolvedCourseId = team?.courseId;
   }
@@ -78,23 +85,35 @@ async function collectAuthorizedTokenCandidates(options: {
           where: { user: { role: { in: ["ADMIN", "FACULTY", "INSTRUCTOR"] } } },
           select: {
             userId: true,
-            user: { select: { id: true, githubAccessTokenEncrypted: true } }
-          }
-        }
-      }
+            user: { select: { id: true, githubAccessTokenEncrypted: true } },
+          },
+        },
+      },
     });
     if (course?.owner) {
       authorizedUserIds.add(course.owner.id);
-      if (course.owner.githubAccessTokenEncrypted && !tokenByUserId.has(course.owner.id)) {
-        tokenByUserId.set(course.owner.id, course.owner.githubAccessTokenEncrypted);
+      if (
+        course.owner.githubAccessTokenEncrypted &&
+        !tokenByUserId.has(course.owner.id)
+      ) {
+        tokenByUserId.set(
+          course.owner.id,
+          course.owner.githubAccessTokenEncrypted,
+        );
         orderedUserIds.push(course.owner.id);
       }
     }
     if (Array.isArray(course?.memberships)) {
       for (const membership of course.memberships) {
         authorizedUserIds.add(membership.userId);
-        if (membership.user?.githubAccessTokenEncrypted && !tokenByUserId.has(membership.userId)) {
-          tokenByUserId.set(membership.userId, membership.user.githubAccessTokenEncrypted);
+        if (
+          membership.user?.githubAccessTokenEncrypted &&
+          !tokenByUserId.has(membership.userId)
+        ) {
+          tokenByUserId.set(
+            membership.userId,
+            membership.user.githubAccessTokenEncrypted,
+          );
           orderedUserIds.push(membership.userId);
         }
       }
@@ -114,7 +133,7 @@ async function collectAuthorizedTokenCandidates(options: {
     if (typeof prisma.user?.findUnique === "function") {
       const user = await prisma.user.findUnique({
         where: { id: preferredId },
-        select: { id: true, role: true, githubAccessTokenEncrypted: true }
+        select: { id: true, role: true, githubAccessTokenEncrypted: true },
       });
       if (user?.role === "ADMIN" && user.githubAccessTokenEncrypted) {
         seen.add(user.id);
@@ -142,8 +161,11 @@ async function collectAuthorizedTokenCandidates(options: {
 async function verifyReadAccessWithToken(
   owner: string,
   repo: string,
-  token: string
-): Promise<{ ok: true; defaultBranch: string; isPrivate: boolean } | { ok: false }> {
+  token: string,
+  signal?: AbortSignal,
+): Promise<
+  { ok: true; defaultBranch: string; isPrivate: boolean } | { ok: false }
+> {
   let response: Response;
   try {
     response = await fetch(
@@ -153,10 +175,10 @@ async function verifyReadAccessWithToken(
           Authorization: `Bearer ${token}`,
           Accept: "application/vnd.github+json",
           "X-GitHub-Api-Version": "2022-11-28",
-          "User-Agent": "ProjectX-Repo-Access"
+          "User-Agent": "ProjectX-Repo-Access",
         },
-        signal: AbortSignal.timeout(15000)
-      }
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+      },
     );
   } catch {
     return { ok: false };
@@ -166,7 +188,7 @@ async function verifyReadAccessWithToken(
     return { ok: false };
   }
 
-  const payload = await response.json() as RepoPayload;
+  const payload = (await response.json()) as RepoPayload;
   if (!isRecord(payload)) {
     return { ok: false };
   }
@@ -177,13 +199,17 @@ async function verifyReadAccessWithToken(
     return { ok: false };
   }
 
-  if (isRecord(payload.permissions) && !hasRequiredRepoPermission("FACULTY", payload.permissions)) {
+  if (
+    isRecord(payload.permissions) &&
+    !hasRequiredRepoPermission("FACULTY", payload.permissions)
+  ) {
     return { ok: false };
   }
 
-  const defaultBranch = typeof payload.default_branch === "string" && payload.default_branch.trim()
-    ? payload.default_branch.trim()
-    : "main";
+  const defaultBranch =
+    typeof payload.default_branch === "string" && payload.default_branch.trim()
+      ? payload.default_branch.trim()
+      : "main";
   return { ok: true, defaultBranch, isPrivate };
 }
 
@@ -198,14 +224,16 @@ export async function resolveRepositoryAccess(options: {
   teamId?: string;
   courseId?: string;
   preferredUserIds?: Array<string | null | undefined>;
+  signal?: AbortSignal;
 }): Promise<ResolvedRepositoryAccess> {
   const candidates = await collectAuthorizedTokenCandidates({
     teamId: options.teamId,
     courseId: options.courseId,
-    preferredUserIds: options.preferredUserIds
+    preferredUserIds: options.preferredUserIds,
   });
 
   for (const candidate of candidates) {
+    options.signal?.throwIfAborted();
     let token: string;
     try {
       token = decryptGitHubToken(candidate.encryptedToken);
@@ -213,13 +241,18 @@ export async function resolveRepositoryAccess(options: {
       continue;
     }
 
-    const verified = await verifyReadAccessWithToken(options.owner, options.repo, token);
+    const verified = await verifyReadAccessWithToken(
+      options.owner,
+      options.repo,
+      token,
+      options.signal,
+    );
     if (verified.ok) {
       return {
         token,
         defaultBranch: verified.defaultBranch,
         isPrivate: verified.isPrivate,
-        source: "user_oauth"
+        source: "user_oauth",
       };
     }
   }

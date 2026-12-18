@@ -38,7 +38,10 @@ class RedisRateLimitUnavailableError extends Error {
 async function withTimeout<T>(operation: () => Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("Redis command timed out")), REDIS_COMMAND_TIMEOUT_MS);
+    timer = setTimeout(
+      () => reject(new Error("Redis command timed out")),
+      REDIS_COMMAND_TIMEOUT_MS,
+    );
   });
 
   try {
@@ -59,15 +62,17 @@ class RedisRateLimitStore implements Store {
     this.windowMs = options.windowMs;
   }
 
-  async increment(key: string): Promise<{ totalHits: number; resetTime: Date | undefined }> {
+  async increment(
+    key: string,
+  ): Promise<{ totalHits: number; resetTime: Date | undefined }> {
     try {
       const result = await this.run(() =>
         this.redis.eval(
           incrementScript,
           1,
           `${KEY_PREFIX}${key}`,
-          this.windowMs
-        )
+          this.windowMs,
+        ),
       );
       if (!Array.isArray(result) || result.length !== 2) {
         throw new Error("Unexpected Redis rate-limit response");
@@ -75,7 +80,12 @@ class RedisRateLimitStore implements Store {
 
       const totalHits = Number(result[0]);
       const ttlMs = Number(result[1]);
-      if (!Number.isSafeInteger(totalHits) || totalHits < 1 || !Number.isFinite(ttlMs) || ttlMs < 0) {
+      if (
+        !Number.isSafeInteger(totalHits) ||
+        totalHits < 1 ||
+        !Number.isFinite(ttlMs) ||
+        ttlMs < 0
+      ) {
         throw new Error("Invalid Redis rate-limit response");
       }
       return { totalHits, resetTime: new Date(Date.now() + ttlMs) };
@@ -87,7 +97,7 @@ class RedisRateLimitStore implements Store {
   async decrement(key: string): Promise<void> {
     try {
       await this.run(() =>
-        this.redis.eval(decrementScript, 1, `${KEY_PREFIX}${key}`)
+        this.redis.eval(decrementScript, 1, `${KEY_PREFIX}${key}`),
       );
     } catch {
       throw new RedisRateLimitUnavailableError();
@@ -123,7 +133,9 @@ export function createSimilarityRunLimiter(redis: Redis): RequestHandler {
       const courseId = _req.params.courseId;
       const user = res.locals.user as AuthUser | undefined;
       if (!user?.id || typeof courseId !== "string" || !courseId) {
-        throw new Error("Authenticated user and course are required for similarity rate limiting");
+        throw new Error(
+          "Authenticated user and course are required for similarity rate limiting",
+        );
       }
       return `${encodeURIComponent(user.id)}:${encodeURIComponent(courseId)}`;
     },
@@ -131,15 +143,24 @@ export function createSimilarityRunLimiter(redis: Redis): RequestHandler {
     legacyHeaders: false,
     passOnStoreError: false,
     handler: (_req, res) => {
-      res.status(429).json({ error: "Similarity analysis is limited to one run per course every 15 minutes" });
-    }
+      res
+        .status(429)
+        .json({
+          error:
+            "Similarity analysis is limited to one run per course every 15 minutes",
+        });
+    },
   });
 
   return (req, res, next) => {
     limiter(req, res, (error?: unknown) => {
       if (error instanceof RedisRateLimitUnavailableError) {
-        console.error("Similarity rate limiting unavailable; Redis operation failed");
-        res.status(503).json({ error: "Similarity rate limiting service unavailable" });
+        console.error(
+          "Similarity rate limiting unavailable; Redis operation failed",
+        );
+        res
+          .status(503)
+          .json({ error: "Similarity rate limiting service unavailable" });
         return;
       }
       next(error);
