@@ -536,9 +536,6 @@ export function Dashboard({ profile }: { profile: UserProfile }) {
               </p>
             </section>
             <section className="quickStartCard">
-              <div className="quickStartGlyph" aria-hidden="true">
-                ✦
-              </div>
               <span className="sectionEyebrow">Good to know</span>
               <h3>Keep your team moving</h3>
               <p>

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { Brand } from "./landing-page";
 import { GitHubSignIn } from "./github-sign-in";
-import { ThemeToggle } from "./theme-toggle";
 
 export function LoginPage({ returnTo }: { returnTo?: string }) {
   return (
@@ -11,7 +10,6 @@ export function LoginPage({ returnTo }: { returnTo?: string }) {
       <div className="authTopBar">
         <Brand />
         <div className="authTopActions">
-          <ThemeToggle />
           <Link href="/" className="authBackLink">
             Back to home <span aria-hidden="true">↗</span>
           </Link>
@@ -86,9 +84,12 @@ export function LoginPage({ returnTo }: { returnTo?: string }) {
               <span>✓</span> Your session stays private and secure
             </li>
             <li>
-              <span>✓</span> Repository permission (`repo`) is used only to
-              verify public/private repository access when linking team projects
-              and syncing READMEs
+              <span>✓</span>
+              <div>
+                Repository permission (<code>repo</code>) is used only to
+                verify public/private repository access when linking team
+                projects and syncing READMEs
+              </div>
             </li>
           </ul>
           <p className="authFootnote">

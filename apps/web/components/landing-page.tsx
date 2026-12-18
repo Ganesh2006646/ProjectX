@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { GitHubSignIn } from "./github-sign-in";
-import { ThemeToggle } from "./theme-toggle";
 
 type FeatureIconName =
   | "course"
@@ -218,7 +217,6 @@ export function LandingPage({ notice }: { notice?: string }) {
           <a href="#about" onClick={() => setMenuOpen(false)}>
             About
           </a>
-          <ThemeToggle />
           <Link className="navSignIn" href="/login">
             Sign in <span aria-hidden="true">↗</span>
           </Link>
@@ -283,15 +281,21 @@ export function LandingPage({ notice }: { notice?: string }) {
             <div className="artCode">
               <span className="codeLine">
                 <i>01</i>
-                <b>const</b> project = <em>await</em> course.build();
+                <span>
+                  <b>const</b> project = <em>await</em> course.build();
+                </span>
               </span>
               <span className="codeLine">
                 <i>02</i>
-                <b>const</b> team = project.collaborate();
+                <span>
+                  <b>const</b> team = project.collaborate();
+                </span>
               </span>
               <span className="codeLine">
                 <i>03</i>
-                <b>return</b> <strong>evidence</strong>.ship();
+                <span>
+                  <b>return</b> <strong>evidence</strong>.ship();
+                </span>
               </span>
               <span className="codeLine">
                 <i>04</i>
@@ -302,33 +306,33 @@ export function LandingPage({ notice }: { notice?: string }) {
               <span>Ready</span>
             </div>
           </div>
-          <div className="artTeamCard">
-            <div className="artAvatars">
-              <span>A</span>
-              <span>M</span>
-              <span>J</span>
-              <b>+2</b>
+          <div className="artMetaRow">
+            <div className="artTeamCard">
+              <div className="artAvatars">
+                <span>A</span>
+                <span>M</span>
+                <span>J</span>
+                <b>+2</b>
+              </div>
+              <div>
+                <strong>Team sync</strong>
+                <small>Shared workspace</small>
+              </div>
+              <span className="artOnline">
+                <i /> Live
+              </span>
             </div>
-            <div>
-              <strong>Team sync</strong>
-              <small>Shared workspace</small>
+            <div className="artProgressCard">
+              <div className="artProgressTop">
+                <span>Project progress</span>
+                <b>Milestones</b>
+              </div>
+              <div className="artProgressTrack">
+                <i />
+              </div>
+              <small>Evidence-backed milestones</small>
             </div>
-            <span className="artOnline">
-              <i /> Live
-            </span>
           </div>
-          <div className="artProgressCard">
-            <div className="artProgressTop">
-              <span>Project progress</span>
-              <b>Milestones</b>
-            </div>
-            <div className="artProgressTrack">
-              <i />
-            </div>
-            <small>Evidence-backed milestones</small>
-          </div>
-          <div className="artSpark artSparkOne">✦</div>
-          <div className="artSpark artSparkTwo">✧</div>
         </div>
       </section>
 
@@ -346,11 +350,10 @@ export function LandingPage({ notice }: { notice?: string }) {
           </p>
         </div>
         <div className="featureGrid">
-          {features.map((feature, index) => (
+          {features.map((feature) => (
             <article className="featureCard" key={feature.title}>
               <div className="featureCardTop">
                 <FeatureIcon name={feature.icon} />
-                <span>0{index + 1}</span>
               </div>
               <h3>{feature.title}</h3>
               <p>{feature.description}</p>
@@ -412,7 +415,7 @@ export function LandingPage({ notice }: { notice?: string }) {
       <footer className="marketingFooter">
         <div className="footerMain">
           <div className="footerBrandBlock">
-            <Brand light />
+            <Brand />
             <p>
               Build Together. Prove Your Work.
               <br />

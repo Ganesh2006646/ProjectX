@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { Brand } from "./landing-page";
-import { ThemeToggle } from "./theme-toggle";
 
 type PublicStats = {
   memberCount?: number;
@@ -161,7 +160,6 @@ export function PublicShowcase() {
         <div className="showcaseNav">
           <Brand />
           <div className="showcaseNavActions">
-            <ThemeToggle />
             <Link href="/">Home</Link>
             <Link href="/login">Sign in</Link>
           </div>
@@ -327,7 +325,6 @@ export function PublicShowcaseDetail({ teamId }: { teamId: string }) {
         <header className="showcaseDetailNav">
           <Brand />
           <div className="showcaseDetailActions">
-            <ThemeToggle />
             <Link className="showcaseBrand" href="/showcase">
               ← All projects
             </Link>

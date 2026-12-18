@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { Brand } from "./landing-page";
-import { ThemeToggle } from "./theme-toggle";
 import { Badge, Button, Card, EmptyState } from "./ui";
 
 type UserProfile = {
@@ -269,7 +268,6 @@ export function DashboardShell({
               </div>
             </div>
             <div className="topbarActions">
-              <ThemeToggle />
               <div className="topbarPopoverAnchor">
                 <Button
                   variant="ghost"

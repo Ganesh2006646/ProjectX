@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { ThemeToggle } from "./theme-toggle";
 import { Button, Modal, Notice, TextInput } from "./ui";
 
 type TeamOption = { id: string; name: string };
@@ -251,7 +250,6 @@ export function ScopeSwitcher() {
           </Button>
         )}
       </nav>
-      <ThemeToggle />
       <div className="scopeStatus">
         <span className={`scopeStatusDot${isGlobal ? " global" : ""}`} />
         {isGlobal ? "Global scope" : (activeTeam?.name ?? "Private scope")}
