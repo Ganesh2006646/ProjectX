@@ -267,26 +267,17 @@ Pramana is built and maintained by:
 
 ## 🤝 Contributing
 
-We welcome contributions from the community and internal team. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on:
+We welcome contributions from the internal team and community:
 
-- Submitting bugs and feature requests
-- Creating pull requests
-- Code style and review process
-- Commit message conventions
-
-### How to contribute
-
-1. Fork the repo
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -m "feat: ..."`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
+- Open an issue for bugs or feature requests
+- Create a feature branch (`git checkout -b feature/your-feature`)
+- Commit changes (`git commit -m "feat: ..."`) and open a Pull Request
 
 ---
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the MIT License.
 
 ---
 
@@ -301,6 +292,24 @@ This project is licensed under the [MIT License](LICENSE).
 ---
 
 ## Local Development & Implementation Reference
+
+### Repository structure
+
+```text
+ProjectX/
+├── apps/
+│   ├── web/         # Next.js 15 frontend & /backend proxy
+│   ├── api/         # Express API, BullMQ workers & Prisma migrations
+│   └── analyzer/    # FastAPI AST, Winnowing, embeddings & Gemini service
+├── docs/            # Project blueprint & architecture source PDF
+├── tests/
+│   ├── e2e/         # Playwright end-to-end tests
+│   └── postman/     # Postman/Newman API smoke collection
+├── .github/         # CI & Neon migration workflows
+├── docker-compose.yml
+├── render.yaml
+└── prisma.config.ts
+```
 
 ProjectX monorepo: Next.js web app, Express/TypeScript API, FastAPI services, PostgreSQL with pgvector, Prisma, GitHub OAuth, JWT sessions, RBAC, courses, join codes, teams, webhook processing, object-storage helpers, Kanban data models, and contribution/similarity analysis.
 

@@ -55,18 +55,6 @@ type RecentActivity = {
 type CreatedCourse = { id: string; name: string; joinCode: string };
 type DashboardData = { courses: Course[]; recentActivities: RecentActivity[] };
 
-function initials(name: string): string {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0] ?? "")
-      .join("")
-      .toUpperCase() || "PX"
-  );
-}
-
 function activityLabel(eventType: string): string {
   if (eventType === "push") return "Pushed code";
   if (eventType === "pull_request") return "Updated a pull request";

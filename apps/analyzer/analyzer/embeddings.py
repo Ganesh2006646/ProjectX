@@ -12,7 +12,9 @@ TOKENS = re.compile(r"[^\W_]{2,64}", re.UNICODE)
 
 
 def lightweight_embedding(text: str) -> list[float]:
-    tokens = [match.group().casefold() for match in islice(TOKENS.finditer(text), 16_000)]
+    tokens = [
+        match.group().casefold() for match in islice(TOKENS.finditer(text), 16_000)
+    ]
     counts = Counter(tokens)
     counts.update(f"{first} {second}" for first, second in zip(tokens, tokens[1:]))
     vector = [0.0] * DIMENSIONS

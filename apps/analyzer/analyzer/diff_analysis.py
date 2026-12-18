@@ -113,12 +113,13 @@ IMPORT_NODES = {
 }
 HANDLER_MARKERS = (
     re.compile(
-        r"@\s*(?:\w+\.)?(?:get|post|put|patch|delete|route|api_route)\s*\(", re.I
+        r"@\s*(?:\w+\.)?(?:get|post|put|patch|delete|route|api_route)\s*\(",
+        re.IGNORECASE,
     ),
     re.compile(r"@\s*(?:Get|Post|Put|Patch|Delete|Request)Mapping\b"),
     re.compile(
         r"\b(?:app|router|server|fastify|api)\s*\.\s*(?:get|post|put|patch|delete|use|route)\s*\(",
-        re.I,
+        re.IGNORECASE,
     ),
 )
 

@@ -16,7 +16,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .diff_analysis import analyze_changes
-from .embeddings import DIMENSIONS, VERSION as LIGHTWEIGHT_VERSION, lightweight_embedding
+from .embeddings import DIMENSIONS, lightweight_embedding
+from .embeddings import VERSION as LIGHTWEIGHT_VERSION
 from .winnowing import compare_files, validate_files
 
 app = FastAPI(title="ProjectX Analyzer")
@@ -27,11 +28,14 @@ async def require_internal_key(request: Request, call_next):
     if request.method != "GET" or request.url.path != "/health":
         expected = os.environ.get("ANALYZER_API_KEY", "").strip()
         if not expected:
-            return JSONResponse({"detail": "Analyzer authentication is unavailable"}, status_code=503)
+            return JSONResponse(
+                {"detail": "Analyzer authentication is unavailable"}, status_code=503
+            )
         supplied = request.headers.get("X-Analyzer-Api-Key", "")
         if not hmac.compare_digest(expected.encode(), supplied.encode()):
             return JSONResponse({"detail": "Unauthorized"}, status_code=401)
     return await call_next(request)
+
 
 MAX_CHANGES = 500
 MAX_CHANGE_CHARS = 500_000
@@ -71,7 +75,7 @@ class DiffRequest(BaseModel):
     recent_zero_progress_count: int = Field(default=0, ge=0, le=100_000)
 
     @model_validator(mode="after")
-    def enforce_total_content_bound(self) -> "DiffRequest":
+    def enforce_total_content_bound(self) -> DiffRequest:
         total = sum(len(change.before) + len(change.after) for change in self.changes)
         if total > MAX_DIFF_TOTAL_CHARS:
             raise ValueError(
@@ -102,7 +106,7 @@ class SimilarityRequest(BaseModel):
     filesB: list[SimilarityFile] = Field(max_length=500)
 
     @model_validator(mode="after")
-    def enforce_total_content_bound(self) -> "SimilarityRequest":
+    def enforce_total_content_bound(self) -> SimilarityRequest:
         for files in (self.filesA, self.filesB):
             total = sum(len(item.content) for item in files)
             if total > 4_000_000:
@@ -147,7 +151,7 @@ class VaporwareAuditRequest(BaseModel):
     fileTree: dict[str, Any] | list[Any]
 
     @model_validator(mode="after")
-    def enforce_context_bounds(self) -> "VaporwareAuditRequest":
+    def enforce_context_bounds(self) -> VaporwareAuditRequest:
         _validate_bounded_json(self.astInventory, "astInventory", MAX_AI_CONTEXT_CHARS)
         _validate_bounded_json(self.fileTree, "fileTree", MAX_AI_CONTEXT_CHARS)
         total = (
@@ -177,7 +181,7 @@ class VivaQuestionsRequest(BaseModel):
     astSummary: str = Field(max_length=75_000)
 
     @model_validator(mode="after")
-    def enforce_context_bounds(self) -> "VivaQuestionsRequest":
+    def enforce_context_bounds(self) -> VivaQuestionsRequest:
         total = (
             len(self.studentName)
             + len(self.astSummary)
@@ -375,22 +379,28 @@ def analyze_diff(request: DiffRequest) -> dict[str, Any]:
 def embed_readme(request: ReadmeRequest) -> dict[str, str]:
     local_enabled = os.environ.get("ENABLE_LOCAL_EMBEDDINGS", "false").lower() == "true"
     model_version = MODEL_NAME if local_enabled else LIGHTWEIGHT_VERSION
-    digest = hashlib.sha256(f"{model_version}\n{request.text}".encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(f"{model_version}\n{request.text}".encode()).hexdigest()
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
-        raise HTTPException(status_code=503, detail="README embedding storage is unavailable")
+        raise HTTPException(
+            status_code=503, detail="README embedding storage is unavailable"
+        )
     try:
         with psycopg.connect(database_url, connect_timeout=5) as connection:
             team = connection.execute(
-                '''SELECT e."contentHash", t."readmeContent" = %s FROM "Team" t
+                """SELECT e."contentHash", t."readmeContent" = %s FROM "Team" t
                    LEFT JOIN "ReadmeEmbedding" e ON e."teamId" = t.id AND e."courseId" = t."courseId"
-                   WHERE t.id = %s AND t."courseId" = %s''',
+                   WHERE t.id = %s AND t."courseId" = %s""",
                 (request.text, request.team_id, request.course_id),
             ).fetchone()
         if team is None:
-            raise HTTPException(status_code=404, detail="Team does not belong to this course")
+            raise HTTPException(
+                status_code=404, detail="Team does not belong to this course"
+            )
         if not team[1]:
-            raise HTTPException(status_code=409, detail="README changed before embedding")
+            raise HTTPException(
+                status_code=409, detail="README changed before embedding"
+            )
         if team[0] == digest:
             return {"status": "ok", "contentHash": digest}
 
@@ -398,8 +408,11 @@ def embed_readme(request: ReadmeRequest) -> dict[str, str]:
             raise HTTPException(status_code=503, detail="README embedding is busy")
         try:
             embedding = (
-                _get_embedding_model().encode(request.text, convert_to_numpy=True).tolist()
-                if local_enabled else lightweight_embedding(request.text)
+                _get_embedding_model()
+                .encode(request.text, convert_to_numpy=True)
+                .tolist()
+                if local_enabled
+                else lightweight_embedding(request.text)
             )
         finally:
             _encoding_lock.release()
@@ -423,10 +436,19 @@ def embed_readme(request: ReadmeRequest) -> dict[str, str]:
                         "embedding" = EXCLUDED."embedding",
                         "updatedAt" = CURRENT_TIMESTAMP
                     """,
-                    (str(uuid4()), digest, vector, request.team_id, request.course_id, request.text),
+                    (
+                        str(uuid4()),
+                        digest,
+                        vector,
+                        request.team_id,
+                        request.course_id,
+                        request.text,
+                    ),
                 )
                 if cursor.rowcount == 0:
-                    raise HTTPException(status_code=409, detail="README changed during embedding")
+                    raise HTTPException(
+                        status_code=409, detail="README changed during embedding"
+                    )
     except psycopg.Error as exc:
         logger.exception("Could not upsert README embedding")
         raise HTTPException(
@@ -435,7 +457,9 @@ def embed_readme(request: ReadmeRequest) -> dict[str, str]:
         ) from exc
     except (ImportError, MemoryError, OSError, RuntimeError) as exc:
         logger.exception("README embedding model unavailable")
-        raise HTTPException(status_code=503, detail="README embedding model is unavailable") from exc
+        raise HTTPException(
+            status_code=503, detail="README embedding model is unavailable"
+        ) from exc
     return {"status": "ok", "contentHash": digest}
 
 

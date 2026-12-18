@@ -1,22 +1,21 @@
-from analyzer.main import (
-    DiffRequest,
-    SimilarityRequest,
-    VaporwareAuditOutput,
-    VaporwareAuditRequest,
-    VivaQuestionsOutput,
-    VivaQuestionsRequest,
-    analyze_diff,
-    health,
-    similarity_winnowing,
-    vaporware_audit,
-    viva_questions,
-)
 from analyzer.diff_analysis import (
     SUPPORTED_LANGUAGES,
     analyze_changes,
     is_ignored_path,
     is_meaningful_change,
     parse_source,
+)
+from analyzer.main import (
+    DiffRequest,
+    SimilarityRequest,
+    VaporwareAuditOutput,
+    VaporwareAuditRequest,
+    VivaQuestionsRequest,
+    analyze_diff,
+    health,
+    similarity_winnowing,
+    vaporware_audit,
+    viva_questions,
 )
 from analyzer.winnowing import compare_files, normalize_tokens, winnow
 
@@ -330,8 +329,8 @@ def test_ai_endpoint_rejects_invalid_gemini_output(monkeypatch):
 
 def test_default_gemini_model_and_unsupported_model_error_handling(monkeypatch):
     import pytest
-    from fastapi import HTTPException
     from analyzer.main import DEFAULT_GEMINI_MODEL, _gemini_model
+    from fastapi import HTTPException
 
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
     assert DEFAULT_GEMINI_MODEL == "gemini-3.8-flash"
